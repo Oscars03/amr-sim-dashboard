@@ -124,7 +124,9 @@
          NOT a measured delta_bike; see amr_sim_config VALUES above.
          18.0 deg gives R 1.185 m, under Nav2's minimum_turning_radius 1.20. -->
     <max_steering_angle>18.0</max_steering_angle>
-    <!-- DEGREES/s and /s^2. Rate: base_controller's command limit 45 (rhino-robot-ws#31);
+    <!-- DEGREES/s and /s^2. Rate: the servo running free at servo_speed 3000
+         [measured 2026-09-08]; base_controller's rate limit is off since 2026-10-20
+         (rhino-robot-ws#35; it was 45 from #31) — see amr_sim_config VALUES above.
          accel: the servo at servo_speed 3000 [measured 2026-09-08]. -->
     <max_steering_rate>82.0</max_steering_rate>
     <max_steering_accel>262.2</max_steering_accel>
