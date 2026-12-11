@@ -95,6 +95,18 @@ def test_garbage_falls_back_to_default(tmp_path):
     assert cfg['max_steering_angle'] == pytest.approx(math.radians(30.0))
 
 
+def test_lidar_spec_comes_from_the_urdf(tmp_path):
+    cfg = cfg_with(tmp_path, '<laser_range_max>12.0</laser_range_max>'
+                             '<laser_num_rays>500</laser_num_rays><laser_rate_hz>10.0</laser_rate_hz>')
+    assert (cfg['laser_range_max'], cfg['laser_num_rays'], cfg['laser_rate_hz']) == (12.0, 500, 10.0)
+
+
+def test_lidar_without_tags_keeps_the_s2e(tmp_path):
+    # No tags: 30 m here, rays and rate left to the node parameters (3240 at 10 Hz).
+    cfg = cfg_with(tmp_path, '')
+    assert (cfg['laser_range_max'], cfg['laser_num_rays'], cfg['laser_rate_hz']) == (30.0, None, None)
+
+
 @pytest.mark.parametrize('urdf', sorted(glob.glob(os.path.join(SHIPPED, '*.urdf'))), ids=os.path.basename)
 def test_every_shipped_urdf_parses(urdf, caplog):
     # parse_sim_config falls back to the defaults on a parse error and only logs it, so a

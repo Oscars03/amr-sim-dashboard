@@ -9,6 +9,13 @@
     base_link is the midpoint of the DRIVEN axle, so the sim turns the robot about
     the same point the real one turns about. The body centre is therefore 0.100 m
     behind base_link, and the lidar 0.025 m behind it.
+
+    Lidar: Slamtec RPLIDAR C1: 12 m (70 % reflective target; 6 m at 10 %), 5 kHz
+    sampling, 10 Hz typical, so 0.72 deg = 500 points per scan (Slamtec C1 datasheet
+    v1.1 / slamtec.com/en/C1/Spec). The sim has no reflectivity, so it uses 12 m. No
+    range noise (the datasheet gives +/-30 mm accuracy, not a sigma).
+    ticks_per_meter 2000 is NOT measured on Tango (carried over from an old
+    Robot Creator file); only the encoder topics use it.
   -->
   <amr_sim_config>
     <kinematic_model>diff_drive</kinematic_model>
@@ -19,6 +26,8 @@
     <wheel_radius>0.0400</wheel_radius>
     <wheel_width>0.0250</wheel_width>
     <laser_range_max>12.0</laser_range_max>
+    <laser_num_rays>500</laser_num_rays>
+    <laser_rate_hz>10.0</laser_rate_hz>
     <laser_x>-0.025</laser_x>
     <laser_y>0.000</laser_y>
     <laser_height>0.050</laser_height>

@@ -39,7 +39,9 @@
     <kinematic_model>diff_drive</kinematic_model>
     <wheel_base>0.5</wheel_base>
     <robot_radius>0.35</robot_radius>
-    <laser_range_max>12.0</laser_range_max>
+    <!-- 30 m: the range the goldens were recorded with (the sim's old
+         laser_range_max_override); the URDF value now takes effect. -->
+    <laser_range_max>30.0</laser_range_max>
     <ticks_per_meter>1000.0</ticks_per_meter>
   </amr_sim_config>
 

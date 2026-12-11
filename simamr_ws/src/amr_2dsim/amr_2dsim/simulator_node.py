@@ -23,7 +23,9 @@ _DEFAULTS = {
     'kinematic_model': 'diff_drive',
     'wheel_base': 0.5,
     'robot_radius': 0.35,
-    'laser_range_max': 12.0,
+    'laser_range_max': 30.0,   # m; RPLIDAR S2E, used when the URDF sets none
+    'laser_num_rays': None,    # None = the node parameter (S2E 3240)
+    'laser_rate_hz': None,     # None = the node parameter (S2E 10 Hz)
     'ticks_per_meter': 1000.0,
     'drive_axle_x': None,  # None = not declared in URDF (skip check)
     'max_steering_angle': math.radians(30.0),
@@ -216,6 +218,12 @@ def parse_sim_config(urdf_path: str) -> dict:
             cfg[field] = _get_float(sim_cfg, field, cfg[field])
         
         _parse_fidelity(sim_cfg, cfg)
+
+        # Per-robot lidar spec. Absent or <= 0 keeps the node parameter.
+        rays = _get_float(sim_cfg, 'laser_num_rays', 0.0)
+        cfg['laser_num_rays'] = int(rays) if rays >= 1 else None
+        rate = _get_float(sim_cfg, 'laser_rate_hz', 0.0)
+        cfg['laser_rate_hz'] = rate if rate > 0.0 else None
 
         no_creep = sim_cfg.find('no_creep_mode')
         if no_creep is not None and (no_creep.text or '').strip().lower() in ('true', '1', 'yes'):
@@ -419,6 +427,8 @@ class AmrSimulator(Node):
             self.wheel_base      = cfg['wheel_base']
             self.robot_radius    = cfg['robot_radius']
             self.laser_range_max = cfg['laser_range_max']
+            self._urdf_laser_num_rays = cfg['laser_num_rays']
+            self._urdf_laser_rate_hz = cfg['laser_rate_hz']
             self.laser_noise_stddev = cfg['laser_noise_stddev']
             self.ticks_per_meter = cfg['ticks_per_meter']
             self.max_steering_angle = cfg['max_steering_angle']
@@ -502,6 +512,8 @@ class AmrSimulator(Node):
             self.wheel_base      = _DEFAULTS['wheel_base']
             self.robot_radius    = _DEFAULTS['robot_radius']
             self.laser_range_max = _DEFAULTS['laser_range_max']
+            self._urdf_laser_num_rays = None
+            self._urdf_laser_rate_hz = None
             self.laser_noise_stddev = _DEFAULTS['laser_noise_stddev']
             self.ticks_per_meter = _DEFAULTS['ticks_per_meter']
             self.max_steering_angle = _DEFAULTS['max_steering_angle']
@@ -602,7 +614,9 @@ class AmrSimulator(Node):
         self.declare_parameter('laser_num_rays', 3240)
         self.declare_parameter('laser_angle_min', -math.pi)
         self.declare_parameter('laser_rate_hz', 10.0)
-        self.declare_parameter('laser_range_max_override', 30.0)
+        # > 0 replaces the URDF's laser_range_max. Off by default: each robot's URDF
+        # now carries its own lidar (rhino/mecanum: S2E 30 m; tango: RPLIDAR C1 12 m).
+        self.declare_parameter('laser_range_max_override', 0.0)
 
         self.declare_parameter('enable_watchdog', False)
         self.declare_parameter('watchdog_timeout', 0.5)
@@ -659,7 +673,8 @@ class AmrSimulator(Node):
         self.total_pulse_right = 0.0
         # Resolved once. num_rays sets the array sizes below, so it cannot be a
         # live parameter without reallocating everything that depends on it.
-        self.laser_num_rays = int(self.get_parameter('laser_num_rays').value)
+        self.laser_num_rays = (self._urdf_laser_num_rays
+                               or int(self.get_parameter('laser_num_rays').value))
         self.laser_angle_min = float(self.get_parameter('laser_angle_min').value)
         _rmax = float(self.get_parameter('laser_range_max_override').value)
         if _rmax > 0.0:
@@ -671,7 +686,7 @@ class AmrSimulator(Node):
 
         # The scan publishes on a divisor of the physics tick rather than on its
         # own timer, so a scan is always in step with the pose it was taken from.
-        _rate = float(self.get_parameter('laser_rate_hz').value)
+        _rate = self._urdf_laser_rate_hz or float(self.get_parameter('laser_rate_hz').value)
         self._scan_divisor = max(1, int(round((1.0 / 0.05) / _rate))) if _rate > 0 else 1
         self._scan_tick = 0
         self._scan_time = 0.05 * self._scan_divisor
