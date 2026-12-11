@@ -2,7 +2,7 @@
   "name": "irish-amr-simulator",
   "productName": "IRiSH AMR Simulator",
   "private": true,
-  "version": "0.4.3",
+  "version": "0.5.0",
   "description": "IRiSH Lab AMR Simulation for autonomous mobile robot navigation",
   "author": {
     "name": "Phuthanet Phengphan",
@@ -73,6 +73,7 @@
       "output": "release"
     },
     "asar": false,
+    "afterPack": "./after-pack.cjs",
     "mac": {
       "icon": "public/icon.png",
       "target": [
