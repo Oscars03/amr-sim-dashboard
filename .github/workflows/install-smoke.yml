@@ -1,0 +1,56 @@
+# Run install.sh on a bare Ubuntu container, the way a student's fresh VM
+# would, so the apt parts (ROS 2 repo, ros-base, rosbridge, libraries, Nav2)
+# are tested on machines that have none of them. Then start the installed
+# app's map server and check the sim publishes /odom.
+name: Install script
+
+on:
+  pull_request:
+    paths: [install.sh, .github/workflows/install-smoke.yml]
+  workflow_dispatch:
+
+jobs:
+  install:
+    name: ubuntu ${{ matrix.ubuntu }} / ${{ matrix.arch }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22.04 = Humble, 24.04 = Jazzy, 26.04 = Lyrical
+        ubuntu: ['22.04', '24.04', '26.04']
+        arch: [amd64, arm64]
+    container:
+      image: ubuntu:${{ matrix.ubuntu }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fresh install, every part (--yes)
+        run: bash install.sh --yes
+
+      - name: A second run finds everything
+        run: bash install.sh --check
+
+      - name: The installed app starts a sim that publishes /odom
+        run: |
+          set -eo pipefail
+          cd "$(mktemp -d)"
+          "$HOME/Applications/irish-amr-sim.AppImage" --appimage-extract >/dev/null
+          source /opt/ros/*/setup.bash
+          export ROS_DOMAIN_ID=42
+          ELECTRON_RUN_AS_NODE=1 ./squashfs-root/irish-amr-simulator \
+            ./squashfs-root/resources/app/map-server.cjs > map-server.log 2>&1 &
+          for _ in $(seq 60); do curl -fs localhost:3001/health >/dev/null && break; sleep 1; done
+          robot=$(curl -fs localhost:3001/robots | grep -oE '[a-z_]+\.urdf' | head -1)
+          world=$(curl -fs localhost:3001/worlds | grep -oE '[a-z_0-9]+\.json' | head -1)
+          echo "launching $robot in $world"
+          curl -fs -X POST localhost:3001/switch -H 'Content-Type: application/json' \
+            -d "{\"robot\":\"$robot\",\"world\":\"$world\"}"
+          if timeout 90 ros2 topic echo --once /odom nav_msgs/msg/Odometry > odom.txt; then
+            head -12 odom.txt
+          else
+            tail -40 map-server.log; exit 1
+          fi
+          curl -fs -X POST localhost:3001/stop || true

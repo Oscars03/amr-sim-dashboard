@@ -4,6 +4,7 @@ Dashboard สำหรับจำลองและควบคุม AMR (Auto
 ต่อกับ ROS 2 ผ่าน rosbridge WebSocket แล้วสั่งรัน sim node (`amr_2dsim`) ให้อัตโนมัติ
 
 [ดาวน์โหลดเวอร์ชันล่าสุด](https://github.com/Oscars03/amr-sim-dashboard/releases/latest) · รองรับ x86_64 และ arm64
+· [ติดตั้งบนเครื่องใหม่ด้วยคำสั่งเดียว](#ติดตั้งบนเครื่องใหม่-แนะนำ) · [แก้ปัญหา](#แก้ปัญหา-troubleshooting) · [ผลทดสอบ](#ผลทดสอบ-v050)
 
 ---
 
@@ -101,80 +102,96 @@ map server อ่าน `/opt/ros/<distro>/setup.bash` ตรง ๆ และ r
 
 ## Download & Install (ฉบับเต็ม)
 
-### ติดตั้งแบบคำสั่งเดียว (Ubuntu)
+### ติดตั้งบนเครื่องใหม่ (แนะนำ)
 
-มี ROS 2 อยู่แล้ว วางบรรทัดนี้ได้เลย — ลง dependency, ดึง AppImage ตัวล่าสุดจาก Releases,
-ให้สิทธิ์รัน แล้วเปิดแอป:
+ใช้กับ Ubuntu 22.04 / 24.04 / 26.04 ได้ทั้ง x86_64 และ arm64 รวมถึง Ubuntu ใน VM
+เปิด Terminal แล้ววางคำสั่งนี้ **โดยไม่ต้องใส่ `sudo` นำหน้า** (สคริปต์จะขอรหัสผ่านเองเฉพาะข้อที่ต้องใช้ `apt`):
 
 ```bash
-sudo apt install -y ros-jazzy-rosbridge-suite python3-numpy && \
-ARCH=$([ "$(uname -m)" = aarch64 ] && echo arm64 || echo x86_64) && \
-curl -fsSL "$(curl -fsSL https://api.github.com/repos/Oscars03/amr-sim-dashboard/releases/latest \
-  | grep -oE "https://[^\"]+_${ARCH}\.AppImage")" -o ~/irish-amr-sim.AppImage && \
-chmod +x ~/irish-amr-sim.AppImage && ~/irish-amr-sim.AppImage
+bash <(curl -fsSL https://raw.githubusercontent.com/Oscars03/amr-sim-dashboard/main/install.sh)
 ```
 
-(ใช้ ROS distro อื่นให้เปลี่ยน `ros-jazzy-` เป็น `ros-<distro>-` · เจอ error เรื่อง sandbox
-ให้ต่อท้ายด้วย `--no-sandbox`)
+ขั้นแรกสคริปต์จะ**เช็คก่อนว่าเครื่องมีอะไรอยู่แล้ว** แล้วแสดงรายการ ✅/❌ ยังไม่ลงอะไรในขั้นนี้
+จากนั้นถามทีละข้อ เฉพาะข้อที่ยังขาด เรียงตามลำดับในตาราง: กด Enter = ลง, พิมพ์ `n` = ข้าม
+ถ้าข้อไหนต้องมีข้อก่อนหน้าแต่ข้อนั้นถูกข้ามไป สคริปต์จะข้ามให้เองและบอกเหตุผล
 
-> **Ubuntu Server / minimal ที่ไม่มี desktop** จะไม่มีไลบรารีที่ Electron ต้องใช้ติดมาให้
-> `.deb` ประกาศ dependency ครบแล้ว (apt ลงให้เอง) แต่ **AppImage ประกาศ dependency ไม่ได้** —
-> ต้องลงเองก่อน และ AppImage ยังต้องการ libfuse **2** ด้วย (runtime ของมัน `dlopen` `libfuse.so.2`):
-> ```bash
-> sudo apt install -y libasound2t64 libgbm1 libfuse2t64   # Ubuntu 24.04
-> sudo apt install -y libasound2 libgbm1 libfuse2         # Ubuntu 22.04
-> ```
-> ไม่อยากลง libfuse2 ก็รันแบบแตกไฟล์แทนได้: `./irish-amr-sim.AppImage --appimage-extract-and-run`
+| # | ส่วน | ลงอะไร |
+| --- | --- | --- |
+| 1 | UTF-8 locale | `locales` (ตามขั้นตอนของ docs.ros.org) |
+| 2 | ROS 2 apt repository | `ros2-apt-source` (วิธีเดียวกับ docs.ros.org) |
+| 3 | ROS 2 | `ros-<distro>-ros-base`: 22.04 → Humble, 24.04 → Jazzy, 26.04 → Lyrical |
+| 4 | rosbridge + rosapi | `ros-<distro>-rosbridge-suite` |
+| 5 | numpy | `python3-numpy` |
+| 6 | FUSE 2 (AppImage ใช้เปิดตัวเอง) | `libfuse2` (22.04) / `libfuse2t64` (24.04 ขึ้นไป) |
+| 7 | ไลบรารีของ Electron | ลงเฉพาะตัวที่ขาด (Ubuntu แบบ desktop มักมีครบอยู่แล้ว) |
+| 8 | Nav2 + SLAM Toolbox + RViz *(เสริม: ถ้ากด Enter เฉย ๆ จะข้าม)* | `ros-<distro>-navigation2`, `-nav2-bringup`, `-slam-toolbox`, `-rviz2` |
+| 9 | ตัวแอป | AppImage ล่าสุดจาก Releases → `~/Applications/irish-amr-sim.AppImage` |
+| 10 | ไอคอนในเมนู | `~/.local/share/applications/irish-amr-sim.desktop` |
 
-รายละเอียดทีละขั้นอยู่ข้างล่าง
+* `--check` = เช็คอย่างเดียว ไม่ลงอะไร · `--yes` = ลงทุกข้อโดยไม่ถาม รวมข้อเสริมด้วย
+* ลงไม่ครบก็รันซ้ำได้ รอบถัดไปจะถามเฉพาะข้อที่ยังขาด
+* ถ้าเครื่องมี ROS 2 อยู่แล้ว สคริปต์จะใช้ distro นั้น โดยเลือกตามลำดับเดียวกับที่แอปใช้ (Lyrical → Jazzy → Humble)
 
-### 1. ติดตั้ง ROS 2 + dependencies
+**ทำไมเลือก AppImage:** กดอัปเดตจากในแอปได้โดยไม่ต้องใส่รหัสผ่าน เพราะแอปเขียนทับไฟล์ของตัวเองได้เลย
+ส่วน `.deb` อัปเดตผ่าน `pkexec dpkg -i` ซึ่งต้องใส่รหัสผ่านทุกครั้ง และยังมีบั๊กค้างอยู่ ([ดูข้างล่าง](#แก้ปัญหา-troubleshooting))
+
+### ติดตั้งเองทีละขั้น
+
+#### 1. ติดตั้ง ROS 2 + dependencies
 
 ```bash
 # ROS 2 (แนะนำ Jazzy บน Ubuntu 24.04) — ดู https://docs.ros.org/
-sudo apt install ros-jazzy-rosbridge-suite python3-numpy
+sudo apt install ros-jazzy-rosbridge-suite python3-numpy libfuse2t64   # 22.04: libfuse2
 ```
 
-`rosbridge-suite` จำเป็นเสมอ (dashboard คุยกับ ROS ผ่านมันที่พอร์ต 9090) และมี `rosapi`
-ติดมาด้วย ซึ่งเป็นตัวที่ทำให้ Topic Monitor ใช้งานได้
+`rosbridge-suite` ต้องมีเสมอ เพราะ dashboard คุยกับ ROS ผ่านมันที่พอร์ต 9090 และมี `rosapi`
+ติดมาด้วย ซึ่งเป็นตัวที่ทำให้ Topic Monitor ใช้งานได้ ส่วน `libfuse2` เป็นสิ่งที่ AppImage ต้องใช้:
+Ubuntu ตั้งแต่ 22.04 ขึ้นไปไม่ได้ลง FUSE 2 มาให้ และใน 24.04 แพ็กเกจนี้เปลี่ยนชื่อเป็น `libfuse2t64`
+([AppImage docs](https://docs.appimage.org/user-guide/troubleshooting/fuse.html))
 
-### 2. โหลดตัวแอป
+> **Ubuntu Server / minimal ที่ไม่มี desktop** จะไม่มีไลบรารีที่ Electron ต้องใช้ติดมาให้ด้วย
+> ให้รัน `install.sh` ข้อ 7 จะเช็คแล้วลงเฉพาะตัวที่ขาดให้
+
+#### 2. โหลดตัวแอป
 
 โหลด `.AppImage` จาก [GitHub Releases](https://github.com/Oscars03/amr-sim-dashboard/releases/latest)
-โดยเลือกให้ตรง architecture — `uname -m` ตอบ `x86_64` ให้เอาไฟล์ `_x86_64`, ตอบ `aarch64`
-ให้เอา `_arm64`
+ให้ตรงกับ architecture ของเครื่อง: ถ้า `uname -m` ตอบ `x86_64` ให้เอาไฟล์ `_x86_64` ถ้าตอบ `aarch64`
+ให้เอา `_arm64` แล้ว**ตั้งชื่อใหม่ให้ไม่มีเลขเวอร์ชัน** เวลาอัปเดตจากในแอปจะได้เขียนทับไฟล์เดิมชื่อเดิม:
 
 ```bash
-chmod +x irish-amr-sim_*.AppImage
-./irish-amr-sim_*.AppImage
-# เจอ error เรื่อง sandbox ให้ใช้ ./irish-amr-sim_*.AppImage --no-sandbox
+mkdir -p ~/Applications
+mv irish-amr-sim_*_x86_64.AppImage ~/Applications/irish-amr-sim.AppImage
+chmod +x ~/Applications/irish-amr-sim.AppImage
+~/Applications/irish-amr-sim.AppImage
 ```
 
-ไฟล์นี้คือ **ฉบับเต็ม** — bundle ROS 2 workspace ที่ build แล้ว (`simamr_ws/install`)
-มาให้ในตัวตั้งแต่ v0.2.9 เป็นต้นไป เปิดปุ๊บใช้ได้เลย ไม่ต้อง clone repo หรือ `colcon build` เอง
+ไฟล์นี้คือ**ฉบับเต็ม**: มี ROS 2 workspace ที่ build แล้ว (`simamr_ws/install`) อยู่ในตัว
+เปิดแล้วใช้ได้เลย ไม่ต้อง clone repo หรือ `colcon build` เอง
 
-### 3. เช็คว่าพร้อมใช้
+#### 3. เช็คว่าพร้อมใช้
 
-เปิดแอปครั้งแรกจะมีหน้าต่าง **Environment Check** ขึ้นมาบอกสถานะทุกอย่าง (ROS distro, `amr_2dsim`,
-`rosapi`, rosbridge) — ถ้าเขียวหมดคือพร้อมกด Launch
+เปิดแอปครั้งแรกจะมีหน้าต่าง **Environment Check** ขึ้นมาบอกสถานะทุกอย่าง ได้แก่ ROS distro, `amr_2dsim`,
+`rosapi` และ rosbridge ถ้าเขียวหมดก็กด Launch ได้เลย
 
-### Auto-update ใช้ได้กับแบบไหนบ้าง
+### อัปเดตจากในแอป
+
+แอปเช็คเวอร์ชันใหม่เองทุกครั้งที่เปิด หรือจะกดปุ่ม ⟳ (**Check for updates**) ที่มุมขวาบนของหน้า Dashboard ก็ได้
+
+1. จะมีกล่อง **Update Available** ขึ้นมาบอกเวอร์ชันปัจจุบัน → เวอร์ชันใหม่ ให้กด **Update Now**
+2. รอแถบโหลดถึง 100% จนขึ้น *Update ready — restart to apply* แล้วกด **Restart now**
+3. แอปจะปิดแล้วเปิดใหม่เป็นเวอร์ชันใหม่เอง
 
 | วิธีติดตั้ง | อัปเดตจากในแอป |
 | --- | --- |
-| **AppImage จาก Releases** | ✅ แอปโหลดตัวใหม่แล้วเขียนทับไฟล์ AppImage เดิมให้ |
-| **`.deb` จาก Releases** | ✅ แอปโหลด `.deb` ตัวใหม่แล้วสั่ง `dpkg -i` ให้ — จะมีหน้าต่างขอรหัสผ่าน (pkexec) ตอนติดตั้ง |
-| `.deb` ที่ build เองด้วย `build_deb.sh` | ✅ เหมือนกัน — ใช้ชื่อแพ็กเกจ `irish-amr-simulator` เดียวกัน `dpkg` จึง upgrade ทับให้ |
+| **AppImage** (ที่ `install.sh` ลงให้) | ✅ ไม่ต้องใส่รหัสผ่าน แอปเขียนทับ `~/Applications/irish-amr-sim.AppImage` ในชื่อเดิม ไอคอนในเมนูจึงยังใช้ได้ |
+| **`.deb`** จาก Releases หรือที่ build เองด้วย `build_deb.sh` | ⚠️ ได้ แต่จะมีหน้าต่างขอรหัสผ่าน (pkexec) ตอนติดตั้ง และมีบั๊กค้างอยู่ [ดูข้างล่าง](#แก้ปัญหา-troubleshooting) |
 
-ตั้งแต่ v0.4.0 เป็นต้นไป GitHub Release อัปทั้ง `.AppImage` และ `.deb` พร้อม `latest-linux.yml`
-ที่ลิสต์ทั้งสองไฟล์ — electron-updater จะเลือกไฟล์ให้ตรงกับวิธีที่ติดตั้งมาเอง
-(`resources/package-type` เป็นตัวบอกว่าเครื่องนี้ลงมาแบบไหน)
+แต่ละ GitHub Release มี `.AppImage`, `.deb` และไฟล์ feed `latest-linux.yml` (x86_64) กับ
+`latest-linux-arm64.yml` (arm64) electron-updater จะเลือกไฟล์ให้ตรงกับวิธีที่ติดตั้งมาเอง
+โดยดูจาก `resources/package-type` ว่าเครื่องนี้ลงมาแบบไหน
 
-ตั้งแต่ v0.4.2 มี `latest-linux-arm64.yml` เพิ่มมาอีกไฟล์ เครื่อง arm64 จะอ่านไฟล์นั้นไฟล์เดียว
-จึงอัปเดตแยกกันคนละสายกับ x86_64
-
-> เวอร์ชันก่อน v0.4.0 อัปแค่ `.AppImage` — เครื่องที่ลงด้วย `.deb` รุ่นเก่าจะเห็นว่ามีเวอร์ชันใหม่
-> แต่โหลดไม่สำเร็จ ลง `.deb` ของ v0.4.0 ทับหนึ่งรอบแล้วรอบต่อ ๆ ไปจะอัปเดตเองได้
+> เวอร์ชันก่อน v0.4.0 อัปเดตได้แค่ `.AppImage` เครื่องที่ลงด้วย `.deb` รุ่นเก่าจะเห็นว่ามีเวอร์ชันใหม่
+> แต่โหลดไม่สำเร็จ ให้ลง `.deb` ของ v0.4.0 ขึ้นไปทับหนึ่งรอบ รอบต่อ ๆ ไปจะอัปเดตเองได้
 
 ### ทางเลือก: ติดตั้งเป็น `.deb` ทั้งระบบ
 
@@ -216,3 +233,73 @@ sudo dpkg -i irish-amr-simulator_*.deb
 อยากให้ Nav2 หรือ node อื่นขับแทน: สลับเป็นโหมด **Terminal** แล้ว publish `/cmd_vel` เข้ามาได้เลย
 dashboard จะหยุดส่ง twist ของตัวเองแต่ยังวาดผลลัพธ์ให้ดูตามปกติ
 
+---
+
+## แก้ปัญหา (Troubleshooting)
+
+ถ้าไม่แน่ใจว่าขาดอะไร ให้รัน `bash install.sh --check` ก่อน (หรือใช้คำสั่ง `curl` เดียวกับตอนติดตั้ง แล้วต่อท้ายด้วย ` --check`)
+
+| อาการ | สาเหตุ | วิธีแก้ |
+| --- | --- | --- |
+| ดับเบิลคลิก AppImage แล้วไม่มีอะไรขึ้น หรือ terminal ขึ้น `dlopen(): error loading libfuse.so.2` | Ubuntu 22.04 ขึ้นไปไม่มี FUSE 2 มาให้ | รัน `install.sh` (ข้อ 6) หรือ `sudo apt install libfuse2t64` (22.04: `libfuse2`) ถ้าไม่อยากลง ใช้ `~/Applications/irish-amr-sim.AppImage --appimage-extract-and-run` แทนได้ |
+| `The SUID sandbox helper binary was found, but is not configured correctly` | Ubuntu 24.04 ปิด unprivileged user namespace (AppArmor) ไว้ | ตั้งแต่ v0.4.3 ตัว AppImage เช็คเรื่องนี้แล้วใส่ `--no-sandbox` ให้เอง ถ้ายังเจอ เช่นตอนรันตัวที่แตกไฟล์ออกมาเอง ให้ใส่ `--no-sandbox` ต่อท้ายคำสั่ง |
+| Environment Check มีข้อสีแดง | ขาด package ของ ROS | ดูว่าขาดอะไรด้วย `install.sh --check` แล้วรัน `install.sh` เพื่อลงเฉพาะข้อนั้น |
+| กด Launch แล้วสถานะค้าง หรือ log ขึ้นว่า port ถูกใช้อยู่ | มีโปรแกรมอื่นหรือ process เก่าจับพอร์ต 3001 (map server) หรือ 9090 (rosbridge) ไว้ | ดูว่าใครจับพอร์ตอยู่ด้วย `ss -ltnp \| grep -E ':(3001\|9090) '` ปิดโปรแกรมนั้น แล้วเปิดแอปใหม่ |
+| หน้าจอดำหรือกระตุกใน VM | VM ไม่มี 3D acceleration | เปิด 3D acceleration ในการตั้งค่า VM หรือเปิดแอปแบบ software rendering: `LIBGL_ALWAYS_SOFTWARE=1 ~/Applications/irish-amr-sim.AppImage --disable-gpu` |
+| หุ่นขยับเองตอนเพื่อนขับ หรือเห็น topic ของเครื่องอื่น (ในห้องเรียน) | VM ต่อเน็ตแบบ Bridged อยู่ในวงแลนเดียวกัน ทำให้ ROS 2 ค้นเจอกันข้ามเครื่องเมื่อใช้ `ROS_DOMAIN_ID` เดียวกัน (ค่าเริ่มต้นคือ 0) | ตั้ง VM เป็น NAT (ค่าเริ่มต้นของ VirtualBox) หรือให้แต่ละคนเปิดแอปจาก terminal ด้วยเลขไม่ซ้ำกัน เช่น `ROS_DOMAIN_ID=17 ~/Applications/irish-amr-sim.AppImage` (เลือกเลขได้ 0–101 ตาม [ROS 2 docs](https://github.com/ros2/ros2_documentation/blob/jazzy/source/Concepts/Intermediate/About-Domain-ID.rst)) แอปจะส่งค่านี้ต่อให้ sim เอง ถ้าใช้ Jazzy ขึ้นไป จะใส่ `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` เพื่อจำกัดให้คุยกันแค่ในเครื่องตัวเองก็ได้ |
+| `.deb`: กดอัปเดตแล้วขึ้น `Command pkexec exited with code 127` | **บั๊กที่ยังไม่ได้แก้**: แอปที่ updater เปิดใหม่ให้หลังอัปเดต จะอัปเดตรอบถัดไปไม่ผ่าน | โหลด `.deb` ตัวใหม่จาก Releases แล้ว `sudo apt install ./irish-amr-sim_*.deb` หรือย้ายไปใช้ AppImage ด้วย `install.sh` |
+| AppImage อัปเดตไม่ผ่าน | ไฟล์อยู่ในโฟลเดอร์ที่ user เขียนไม่ได้ เช่น `/opt` หรือ `/usr/local/bin` | ย้ายไปไว้ใน home เช่น `~/Applications` (ที่เดียวกับที่ `install.sh` ใช้) |
+| พิมพ์ `ros2` ใน terminal แล้วไม่รู้จักคำสั่ง | ยังไม่ได้ source ROS ใน shell นั้น | `source /opt/ros/<distro>/setup.bash` (จะใส่ไว้ใน `~/.bashrc` ก็ได้) แอปไม่ต้องใช้ขั้นนี้ เพราะ source ให้ sim เอง |
+
+---
+
+## ผลทดสอบ (v0.5.0)
+
+| ทดสอบอะไร | ทดสอบยังไง | ผล |
+| --- | --- | --- |
+| Unit test ฝั่ง sim | pytest `amr_2dsim` รวม golden trace และการ parse URDF ทุกตัวที่ ship | 146/146 ✅ |
+| Unit test ฝั่ง dashboard | vitest + eslint ซึ่ง CI `lint-and-test` รันทุก PR | 111/111 ✅ |
+| ขับหุ่นทุกตัวในทุกแผนที่ | ผ่าน map server + rosbridge ด้วย HOME ใหม่: เดินหน้า, สไลด์ข้าง (mecanum), หมุน, อ่าน `/scan` | 6/6 ✅ |
+| Nav2 ด้วย params เดิมของ `amr_navigation` | ในแผนที่ room สั่งไปจุด (3.0, −2.5) | tango / rhino / mecanum ถึงเป้า (SUCCEEDED) ใน 28 / 28 / 26 วินาที ✅ |
+| อัปเดตจากในแอป (AppImage) | ลง rc.3 ด้วย `install.sh` → Check for updates → Update Now → Restart now (ใช้ feed ในเครื่อง) | แอปเปิดใหม่เป็น rc.4 และไฟล์ชื่อเดิมถูกแทนที่ ✅ |
+| แอปบนเครื่องที่ไม่มี GPU | software GL (`LIBGL_ALWAYS_SOFTWARE=1 --disable-gpu`) ด้วย HOME ใหม่ | แสดงผลได้ ขับได้ ✅ |
+| `install.sh` บน Ubuntu เปล่า | [`install-smoke.yml`](.github/workflows/install-smoke.yml): container Ubuntu 22.04 / 24.04 / 26.04 × amd64 / arm64 → `--yes` → `--check` → เปิด sim แล้วต้องได้ `/odom` | รันใน CI ทุกครั้งที่แก้ `install.sh` |
+| ติดตั้ง `.deb` บน ROS สะอาด | [`release-smoke.yml`](.github/workflows/release-smoke.yml): 3 distro × 2 arch | รันอัตโนมัติทุกครั้งที่ออก release |
+
+### ประสิทธิภาพของ sim
+
+![CPU ของ sim stack ต่อหุ่น ในแผนที่ room และ office](docs/sim-cpu.svg)
+
+| หุ่น | lidar ใน sim | CPU ใน room | CPU ใน office | RAM ของ sim node |
+| --- | --- | --- | --- | --- |
+| tango | 500 rays, 12 m | 21.1% (20.2–22.1) | 21.6% (21.0–22.3) | 77 MB |
+| rhino | 3240 rays, 30 m | 25.2% (25.1–25.3) | 24.5% (24.3–24.7) | 77–79 MB |
+| mecanum | 3240 rays, 30 m | 23.8% (23.6–24.0) | 23.6% (23.1–24.1) | 77–78 MB |
+
+* **ทุกหุ่นในทุกแผนที่** ได้ `/odom` 20.0 Hz, `/scan` 10.0 Hz และ `/camera/image_raw` 10.0 Hz ตรงตามที่ตั้งไว้
+* RAM รวมทั้ง stack ประมาณ 313 MB (sim node, rosbridge, rosapi, robot_state_publisher และ `ros2 launch`) ไม่รวมหน้าต่างของแอปเอง
+* เวลาจากกด Launch จนได้ `/odom` ข้อความแรก: ครั้งแรกหลังเปิดเครื่องประมาณ 4.6 วินาที ครั้งต่อ ๆ ไป 2.5–3.0 วินาที
+* **วัดยังไง:** i7-11800H (16 threads), Ubuntu 24.04, ROS 2 Jazzy วัดแค่ sim stack ที่แอปสั่งรัน ระหว่างที่ขับวงกลม
+  (0.2 m/s, 0.3 rad/s) นาน 30 วินาทีต่อรอบ CPU คือ utime+stime จาก `/proc` ของทุก process ในกลุ่ม
+  (100% = 1 core) วัด 2 รอบ ในวงเล็บคือค่าต่ำสุดถึงสูงสุด ถ้ารันใน VM ตัวเลขจะต่างไปตามเครื่อง
+
+---
+
+## เทียบกับ sim 2D ตัวอื่น
+
+ตารางนี้อ้างจากเอกสารของแต่ละตัว (อ่านเมื่อ 2026-12-12) **ยังไม่ได้รันเทียบในเครื่องเดียวกัน** จึงไม่มีตัวเลขความเร็ว
+ช่องที่เอกสารไม่ได้บอกใส่ไว้เป็น –
+
+| | **IRiSH AMR Sim** | Stage ([stage_ros2](https://github.com/tuw-robotics/stage_ros2)) | Flatland ([branch `ros2`](https://github.com/avidbots/flatland/tree/ros2)) | turtlesim | Gazebo (gz sim, 3D ไว้เทียบ) |
+| --- | --- | --- | --- | --- | --- |
+| มิติ | 2D | 2.5D ([Stage](https://github.com/tuw-robotics/Stage)) | 2.5D | 2D (หน้าต่าง Qt) | 3D |
+| วิธีติดตั้ง | AppImage / `.deb` ไฟล์เดียว + `install.sh` | build จาก source ด้วย colcon ([install](https://github.com/tuw-robotics/stage_ros2/blob/jazzy/res/install.md)) | build จาก source ด้วย colcon ([index.ros.org](https://index.ros.org/r/flatland/) มีแค่ ROS 1 noetic) | apt `ros-jazzy-turtlesim` (ตรวจในเครื่อง) | apt `ros-<distro>-ros-gz` ([docs](https://gazebosim.org/docs/latest/ros_installation/)) |
+| ROS 2 ที่ระบุว่ารองรับ | Humble, Jazzy, Lyrical (ทดสอบใน CI) | branch `jazzy` และมีตัวอย่างบน Humble | Humble, Jazzy, Kilted, Lyrical, Rolling (dev container) | Jazzy (ตรวจในเครื่อง) | Humble ถึง Rolling (มีตารางจับคู่เวอร์ชัน) |
+| 2D lidar | ✅ ตั้ง spec ของแต่ละหุ่นได้ใน URDF | ✅ laser rangefinder | ✅ lidar plugin | ❌ | ✅ `gpu_lidar` / `CpuLidar` ([sensors](https://gazebosim.org/docs/harmonic/sensors/)) |
+| แบบการขับ | diff drive, Ackermann, mecanum, omni | Twist และ Ackermann | Diff Drive, Tricycle Drive ([docs](https://flatland-simulator.readthedocs.io/)) | Twist (หุ่นเต่า) | DiffDrive, AckermannSteering, MecanumDrive ([systems](https://gazebosim.org/api/sim/8/namespacegz_1_1sim_1_1systems.html)) |
+| แผนที่ / world | JSON, import แผนที่ ROS (`.pgm` + `.yaml`) และวาดเองในแอปได้ | world file (เรียกตามชื่อ เช่น `cave`) | YAML + รูปแผนที่แบบ map_server | ไม่มีแผนที่ (พื้นเปล่า) | SDF |
+| หน้าจอ | Dashboard ในแอป: launch, teleop, สร้างหุ่น/โลก, Topic Monitor | RViz | flatland_viz หรือ RViz | หน้าต่าง Qt | Gazebo Sim GUI |
+| หลายหุ่นพร้อมกัน | ❌ (1 ตัวต่อ sim) | ✅ | spawn model ผ่าน ROS service | ✅ service `spawn` | – |
+
+turtlesim: ตรวจจากในเครื่อง (`ros2 interface package turtlesim` มี `Spawn` แต่ไม่มี LaserScan, `turtlesim_node` ใช้ Qt5)
+ส่วนช่องของ Gazebo อ้างเอกสาร Harmonic ซึ่งเป็นเวอร์ชันที่จับคู่กับ Jazzy
