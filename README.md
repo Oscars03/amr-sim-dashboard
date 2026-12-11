@@ -23,7 +23,7 @@ Dashboard สำหรับจำลองและควบคุม AMR (Auto
   ที่เปิดค้างข้ามคืนกิน CPU ทิ้ง
 
 ### แสดงผลและตรวจสอบ
-* แผนที่ 2D สด: robot marker จาก `/odom`, lidar rays, zoom / pan / rotate,
+* แผนที่ 2D สด: robot marker จาก `/odom`, zoom / pan / rotate,
   โหมด **Follow** ให้กล้องเกาะหุ่น และปุ่ม Center
 * **Topic Monitor** — ดู topic/service ที่มีอยู่จริงใน ROS graph (ผ่าน `rosapi`)
 * **Environment Check** ตอนเปิดแอป — ตรวจ ROS distro, package `amr_2dsim`, `rosapi`
@@ -198,10 +198,10 @@ sudo dpkg -i irish-amr-simulator_*.deb
 **สถานการณ์**: อยากลองขับหุ่น diff-drive ในห้องสี่เหลี่ยม แล้วเอาแผนที่จริงที่ SLAM ไว้มาใช้ต่อ
 
 1. **เปิดแอป** → รอ Environment Check ขึ้นเขียวครบ → ปิดหน้าต่าง
-2. **เลือกของที่จะรัน** — dropdown `Robot` เลือก `amr.urdf`, `World` เลือก `Square Room`
+2. **เลือกของที่จะรัน** — dropdown `Robot` เลือก `tango`, `World` เลือก `Square Room`
    แล้วตั้ง spawn pose เป็น `x=0, y=0, yaw=0°`
 3. **กด Launch** — สถานะบนหัวจะไล่จาก `LAUNCHING` → `RUNNING` แล้วหุ่นจะโผล่บนแผนที่
-   พร้อม lidar rays รอบตัว
+   (`/scan` ไม่ได้วาดบนแผนที่ ดูได้ใน Topic Monitor หรือ RViz)
 4. **ขับดู** — คลิกพื้นที่แผนที่ให้ focus แล้วกด `I` เดินหน้า, `J`/`L` เลี้ยว, `K` เบรก
    ถ้าอยากเร็วขึ้นกด `W` รัว ๆ · เปิด **Follow** ให้กล้องเกาะหุ่นเวลาขับไกล ๆ
 5. **ลอง holonomic** — กด `Shift` ค้างไว้แล้วกด `J`/`L` หุ่นจะสไลด์ข้างแทนการเลี้ยว

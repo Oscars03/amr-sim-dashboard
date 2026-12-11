@@ -8,7 +8,7 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PKG_SHARE="$(ros2 pkg prefix amr_2dsim)/share/amr_2dsim"
-URDF="${URDF:-$PKG_SHARE/urdf/amr.urdf}"
+URDF="${URDF:-$PKG_SHARE/urdf/tango.urdf}"
 MAP="${MAP:-$PKG_SHARE/worlds/office.json}"
 SLAM="${SLAM:-$(ros2 pkg prefix amr_navigation)/share/amr_navigation/config/slam_params.yaml}"
 

@@ -17,7 +17,7 @@ are not recorded. Each robot's sequence covers a straight, a turn, a reverse, a 
 flip (a cusp, with Rhino's 200 ms pre-steer hold), a v = 0 turn and a drive into a wall
 (collision, sliding).
 
-VARIANTS: urdf/amr.urdf and urdf/rhino.urdf as shipped, plus three that add existing (pre-
+VARIANTS: test/data/amr.urdf (no longer shipped) and urdf/rhino.urdf, plus three that add existing (pre-
 fidelity) tags so the code paths those robots never touch are pinned too: rhino_a4 is
 exactly the rhino.urdf of exp/legA-backlash-drive-latency a93af01, the build the thesis
 harness (a4_campaign_runs.sh) runs -- main + steering play, zero offset, drive response
@@ -95,7 +95,9 @@ VARIANTS = {
 
 
 def urdf_path(robot):
-    return os.path.join(PKG, 'urdf', f'{robot}.urdf')
+    # amr.urdf is no longer shipped; the golden traces still drive it from test/data.
+    shipped = os.path.join(PKG, 'urdf', f'{robot}.urdf')
+    return shipped if os.path.exists(shipped) else os.path.join(HERE, 'data', f'{robot}.urdf')
 
 
 def urdf_with_tags(robot, tags, directory=None):
