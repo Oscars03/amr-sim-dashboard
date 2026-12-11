@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="CPU of the sim stack per robot, room and office, percent of one core">
+<style>
+svg{--bg:#ffffff;--t1:#191919;--t2:#666666;--grid:#e6e6e6;--s1:#257de0;--s2:#f47230}
+@media (prefers-color-scheme: dark){svg{--bg:#191919;--t1:#efefef;--t2:#9c9c9c;--grid:#333333;--s1:#338ced;--s2:#e76624}}
+text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:var(--t1)}
+.t2{fill:var(--t2);font-size:12px}.num{font-variant-numeric:tabular-nums}
+</style>
+<rect width="640" height="300" rx="8" fill="var(--bg)"/>
+<text x="16" y="28" font-size="15" font-weight="600">Sim stack CPU while driving</text>
+<text x="16" y="47" class="t2">% of one CPU core · mean of 2 runs · i7-11800H, Ubuntu 24.04, ROS 2 Jazzy</text>
+<rect x="466" y="58" width="10" height="10" rx="2" fill="var(--s1)"/>
+<text x="481" y="67" class="t2">room</text>
+<rect x="544" y="58" width="10" height="10" rx="2" fill="var(--s2)"/>
+<text x="559" y="67" class="t2">office</text>
+<line x1="56" x2="616" y1="256.0" y2="256.0" stroke="var(--grid)" stroke-width="1"/>
+<text x="48" y="260.0" text-anchor="end" class="t2 num">0%</text>
+<line x1="56" x2="616" y1="196.7" y2="196.7" stroke="var(--grid)" stroke-width="1"/>
+<text x="48" y="200.7" text-anchor="end" class="t2 num">10%</text>
+<line x1="56" x2="616" y1="137.3" y2="137.3" stroke="var(--grid)" stroke-width="1"/>
+<text x="48" y="141.3" text-anchor="end" class="t2 num">20%</text>
+<line x1="56" x2="616" y1="78.0" y2="78.0" stroke="var(--grid)" stroke-width="1"/>
+<text x="48" y="82.0" text-anchor="end" class="t2 num">30%</text>
+<path d="M124.33333333333331,256.0 V134.5 Q124.33333333333331,130.5 128.33333333333331,130.5 H144.33333333333331 Q148.33333333333331,130.5 148.33333333333331,134.5 V256.0 Z" fill="var(--s1)"><title>tango · room: 21.1% (runs: 22.1, 20.2)</title></path>
+<path d="M150.33333333333331,256.0 V131.5 Q150.33333333333331,127.5 154.33333333333331,127.5 H170.33333333333331 Q174.33333333333331,127.5 174.33333333333331,131.5 V256.0 Z" fill="var(--s2)"><title>tango · office: 21.6% (runs: 22.3, 21.0)</title></path>
+<text x="149.3" y="276" text-anchor="middle" font-size="13">tango</text>
+<path d="M311.0,256.0 V110.5 Q311.0,106.5 315.0,106.5 H331.0 Q335.0,106.5 335.0,110.5 V256.0 Z" fill="var(--s1)"><title>rhino · room: 25.2% (runs: 25.1, 25.3)</title></path>
+<path d="M337.0,256.0 V114.6 Q337.0,110.6 341.0,110.6 H357.0 Q361.0,110.6 361.0,114.6 V256.0 Z" fill="var(--s2)"><title>rhino · office: 24.5% (runs: 24.7, 24.3)</title></path>
+<text x="336.0" y="276" text-anchor="middle" font-size="13">rhino</text>
+<path d="M497.66666666666663,256.0 V118.8 Q497.66666666666663,114.8 501.66666666666663,114.8 H517.6666666666666 Q521.6666666666666,114.8 521.6666666666666,118.8 V256.0 Z" fill="var(--s1)"><title>mecanum · room: 23.8% (runs: 23.6, 24.0)</title></path>
+<path d="M523.6666666666666,256.0 V120.0 Q523.6666666666666,116.0 527.6666666666666,116.0 H543.6666666666666 Q547.6666666666666,116.0 547.6666666666666,120.0 V256.0 Z" fill="var(--s2)"><title>mecanum · office: 23.6% (runs: 24.1, 23.1)</title></path>
+<text x="522.7" y="276" text-anchor="middle" font-size="13">mecanum</text>
+</svg>
