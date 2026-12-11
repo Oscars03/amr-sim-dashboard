@@ -1,0 +1,59 @@
+<?xml version="1.0"?>
+<robot name="mecanum">
+
+  <!--
+    Mecanum: four-wheel holonomic base with Rhino's footprint (body 0.600 x 0.440 m,
+    wheel_base 0.385, axle_track 0.345, wheel radius 0.0889) and Rhino's lidar
+    (30 m range, 0.510 m up), so the two can be compared on kinematics alone.
+
+    base_link is the body centre: a mecanum base turns about its centre.
+    Drive sideways with Shift + U/I/O/J/L/M in the dashboard teleop.
+  -->
+  <amr_sim_config>
+    <kinematic_model>mecanum</kinematic_model>
+    <geometry_type>rectangle</geometry_type>
+    <wheel_base>0.385</wheel_base>
+    <axle_track>0.345</axle_track>
+    <robot_radius>0.372</robot_radius>
+    <wheel_radius>0.0889</wheel_radius>
+    <wheel_width>0.0500</wheel_width>
+    <laser_range_max>30.0</laser_range_max>
+    <laser_x>0.105</laser_x>
+    <laser_y>0.000</laser_y>
+    <laser_height>0.03885</laser_height>
+    <ticks_per_meter>1432.2</ticks_per_meter>
+  </amr_sim_config>
+
+  <material name="mecanum_body">
+    <color rgba="0.13 0.59 0.95 1.0"/>
+  </material>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0.150" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.600 0.440 0.200"/>
+      </geometry>
+      <material name="mecanum_body"/>
+    </visual>
+  </link>
+
+  <link name="laser_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.0385" length="0.03885"/>
+      </geometry>
+      <material name="red">
+        <color rgba="1.0 0.0 0.0 1.0"/>
+      </material>
+    </visual>
+  </link>
+
+  <joint name="laser_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser_link"/>
+    <origin xyz="0.105 0 0.510" rpy="0 0 0"/>
+  </joint>
+
+</robot>

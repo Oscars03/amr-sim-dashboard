@@ -5,6 +5,7 @@ All notable changes to the `amr_2dsim` ROS 2 package will be documented in this 
 ## [Unreleased]
 
 ### Changed
+- **Shipped robots are now `tango`, `rhino`, `mecanum`; shipped worlds are `room`, `office` (2026-12-12)**, the starting set for the student class. New `urdf/tango.urdf` (the real Tango: 0.30 × 0.30 m, diff drive, base_link on the driven front axle) and `urdf/mecanum.urdf` (holonomic, Rhino's footprint and lidar). `urdf/amr.urdf` moved to `test/data/` (the golden traces still replay it); `worlds/F4_2F.json` is no longer shipped (master-ackerman-thesis runs it from its pinned sim builds). Default robot `amr.urdf` → `tango.urdf` in `sim_bringup.launch.py`, the dashboard and `amr_explorer` (its static laser TF now matches tango's `laser_joint`).
 - **Rhino `max_steering_rate` 45 → 82.0 deg/s (2026-10-20)**: the robot's `base_controller` steering rate limit is off since rhino-robot-ws#35 (`max_steer_rate_deg_s` 0), so the servo slews at its own measured 82.0 deg/s (accel 262.2 deg/s² unchanged). With the 45 limit under Nav2, RPP weaved on the robot (master-ackerman-thesis #206/#207); the thesis enforces its 45 deg/s KPI inside its own controller instead. `test_rhino_urdf_matches_thesis.py` pins 82.0; the 45-cap step test keeps its rate pinned at 45 as a model check of the 2026-09-28 measurement. `test_presteer_cusp.py` runs at 82.0.
 
 ### Fixed

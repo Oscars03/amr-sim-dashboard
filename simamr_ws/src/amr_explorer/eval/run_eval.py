@@ -96,10 +96,10 @@ def main():
         # amr_2dsim only broadcasts odom->base_link. Nothing publishes the
         # laser_joint transform from the URDF, so slam_toolbox drops every
         # scan with "Message Filter dropping message: frame 'laser_link'"
-        # and never produces a map. Values match laser_joint in amr.urdf.
+        # and never produces a map. Values match laser_joint in tango.urdf.
         stf, _ = spawn([
             'ros2', 'run', 'tf2_ros', 'static_transform_publisher',
-            '--x', '0.2', '--y', '0', '--z', '0.25',
+            '--x', '-0.025', '--y', '0', '--z', '0.165',
             '--frame-id', 'base_link', '--child-frame-id', 'laser_link',
         ], os.path.join(logdir, 'static_tf.log'))
         procs.append(stf)

@@ -1638,7 +1638,7 @@ const SimSelector = forwardRef(function SimSelector(
         const worlds = worldData.worlds ?? [];
         setRobotList(robots);
         setWorldList(worlds);
-        const defaultRobot = statusData.robot || robots.find(r => r.name === 'amr.urdf')?.name || robots[0]?.name || "";
+        const defaultRobot = statusData.robot || robots.find(r => r.name === 'tango.urdf')?.name || robots[0]?.name || "";
         const defaultWorld = statusData.world || worlds[0]?.name || "";
         setSelRobot(defaultRobot);
         setSelWorld(defaultWorld);

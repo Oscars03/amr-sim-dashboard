@@ -64,7 +64,7 @@ app.use(express.json());
 // State
 // ─────────────────────────────────────────────────────────────────────────────
 let currentState = {
-  robot: 'amr.urdf',
+  robot: 'tango.urdf',
   world: 'room.json',
   spawnPose: { x: 0.0, y: 0.0, yaw: 0.0 },
   status: 'idle',   // idle | launching | running | stopping | error

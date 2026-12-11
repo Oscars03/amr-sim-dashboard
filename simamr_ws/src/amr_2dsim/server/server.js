@@ -88,10 +88,10 @@ app.get('/robots', (req, res) => {
 });
 
 // ═════════════════════════════════════════════════════════════════════════════
-// GET /urdf?file=amr.urdf
+// GET /urdf?file=tango.urdf
 // ═════════════════════════════════════════════════════════════════════════════
 app.get('/urdf', (req, res) => {
-  const file     = path.basename(req.query.file || 'amr.urdf');
+  const file     = path.basename(req.query.file || 'tango.urdf');
   const filePath = path.join(URDF_DIR, file);
   if (!fs.existsSync(filePath)) {
     return res.status(404).send('URDF not found');

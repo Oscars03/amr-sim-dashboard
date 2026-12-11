@@ -13,7 +13,7 @@ def generate_launch_description():
     amr_nav_dir = get_package_share_directory('amr_navigation')
     amr_explorer_dir = get_package_share_directory('amr_explorer')
 
-    default_urdf = os.path.join(amr_2dsim_dir, 'urdf', 'amr.urdf')
+    default_urdf = os.path.join(amr_2dsim_dir, 'urdf', 'tango.urdf')
     default_world = os.path.join(amr_2dsim_dir, 'worlds', 'office.json')
     default_slam_params = os.path.join(amr_nav_dir, 'config', 'slam_params.yaml')
     default_explorer_params = os.path.join(amr_explorer_dir, 'config', 'explorer_params.yaml')
@@ -39,13 +39,13 @@ def generate_launch_description():
 
     # amr_2dsim only broadcasts odom->base_link. Nothing publishes the
     # laser_joint transform from the URDF, so slam_toolbox drops every scan
-    # without this. Values match laser_joint in amr.urdf.
+    # without this. Values match laser_joint in tango.urdf.
     static_tf = Node(
         package='tf2_ros',
         executable='static_transform_publisher',
         name='laser_static_tf',
         output='screen',
-        arguments=['--x', '0.2', '--y', '0', '--z', '0.25',
+        arguments=['--x', '-0.025', '--y', '0', '--z', '0.165',
                    '--frame-id', 'base_link', '--child-frame-id', 'laser_link'],
     )
 

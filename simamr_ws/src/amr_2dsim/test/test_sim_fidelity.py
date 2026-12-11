@@ -2,7 +2,7 @@
 
     cd simamr_ws/src/amr_2dsim && python3 -m pytest test/test_sim_fidelity.py
 
-Robots are urdf/rhino.urdf or urdf/amr.urdf with the knob's tags added (default_trace.
+Robots are urdf/rhino.urdf or test/data/amr.urdf with the knob's tags added (default_trace.
 urdf_with_tags), so the parser is exercised too; time is a fake 50 ms clock, the walls are
 moved out of the way, and /scan and the camera are skipped (they read the true pose only).
 That a robot WITHOUT the tags is unaffected is test_default_invariance.py's job.
