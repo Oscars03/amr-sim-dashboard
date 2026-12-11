@@ -117,16 +117,15 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Oscars03/amr-sim-dashboard/m
 
 | # | ส่วน | ลงอะไร |
 | --- | --- | --- |
-| 1 | UTF-8 locale | `locales` (ตามขั้นตอนของ docs.ros.org) |
-| 2 | ROS 2 apt repository | `ros2-apt-source` (วิธีเดียวกับ docs.ros.org) |
-| 3 | ROS 2 | `ros-<distro>-ros-base`: 22.04 → Humble, 24.04 → Jazzy, 26.04 → Lyrical |
-| 4 | rosbridge + rosapi | `ros-<distro>-rosbridge-suite` |
-| 5 | numpy | `python3-numpy` |
-| 6 | FUSE 2 (AppImage ใช้เปิดตัวเอง) | `libfuse2` (22.04) / `libfuse2t64` (24.04 ขึ้นไป) |
-| 7 | ไลบรารีของ Electron | ลงเฉพาะตัวที่ขาด (Ubuntu แบบ desktop มักมีครบอยู่แล้ว) |
-| 8 | Nav2 + SLAM Toolbox + RViz *(เสริม: ถ้ากด Enter เฉย ๆ จะข้าม)* | `ros-<distro>-navigation2`, `-nav2-bringup`, `-slam-toolbox`, `-rviz2` |
-| 9 | ตัวแอป | AppImage ล่าสุดจาก Releases → `~/Applications/irish-amr-sim.AppImage` |
-| 10 | ไอคอนในเมนู | `~/.local/share/applications/irish-amr-sim.desktop` |
+| 1 | ROS 2 apt repository | `ros2-apt-source` (วิธีเดียวกับ docs.ros.org) |
+| 2 | ROS 2 | `ros-<distro>-ros-base`: 22.04 → Humble, 24.04 → Jazzy, 26.04 → Lyrical |
+| 3 | rosbridge + rosapi | `ros-<distro>-rosbridge-suite` |
+| 4 | numpy | `python3-numpy` |
+| 5 | FUSE 2 (AppImage ใช้เปิดตัวเอง) | `libfuse2` (22.04) / `libfuse2t64` (24.04 ขึ้นไป) |
+| 6 | ไลบรารีของ Electron | ลงเฉพาะตัวที่ขาด (Ubuntu แบบ desktop มักมีครบอยู่แล้ว) |
+| 7 | Nav2 + SLAM Toolbox + RViz *(เสริม: ถ้ากด Enter เฉย ๆ จะข้าม)* | `ros-<distro>-navigation2`, `-nav2-bringup`, `-slam-toolbox`, `-rviz2` |
+| 8 | ตัวแอป | AppImage ล่าสุดจาก Releases → `~/Applications/irish-amr-sim.AppImage` |
+| 9 | ไอคอนในเมนู | `~/.local/share/applications/irish-amr-sim.desktop` |
 
 * `--check` = เช็คอย่างเดียว ไม่ลงอะไร · `--yes` = ลงทุกข้อโดยไม่ถาม รวมข้อเสริมด้วย
 * ลงไม่ครบก็รันซ้ำได้ รอบถัดไปจะถามเฉพาะข้อที่ยังขาด
@@ -150,7 +149,7 @@ Ubuntu ตั้งแต่ 22.04 ขึ้นไปไม่ได้ลง FU
 ([AppImage docs](https://docs.appimage.org/user-guide/troubleshooting/fuse.html))
 
 > **Ubuntu Server / minimal ที่ไม่มี desktop** จะไม่มีไลบรารีที่ Electron ต้องใช้ติดมาให้ด้วย
-> ให้รัน `install.sh` ข้อ 7 จะเช็คแล้วลงเฉพาะตัวที่ขาดให้
+> ให้รัน `install.sh` ข้อ 6 จะเช็คแล้วลงเฉพาะตัวที่ขาดให้
 
 #### 2. โหลดตัวแอป
 
@@ -241,7 +240,7 @@ dashboard จะหยุดส่ง twist ของตัวเองแต่
 
 | อาการ | สาเหตุ | วิธีแก้ |
 | --- | --- | --- |
-| ดับเบิลคลิก AppImage แล้วไม่มีอะไรขึ้น หรือ terminal ขึ้น `dlopen(): error loading libfuse.so.2` | Ubuntu 22.04 ขึ้นไปไม่มี FUSE 2 มาให้ | รัน `install.sh` (ข้อ 6) หรือ `sudo apt install libfuse2t64` (22.04: `libfuse2`) ถ้าไม่อยากลง ใช้ `~/Applications/irish-amr-sim.AppImage --appimage-extract-and-run` แทนได้ |
+| ดับเบิลคลิก AppImage แล้วไม่มีอะไรขึ้น หรือ terminal ขึ้น `dlopen(): error loading libfuse.so.2` | Ubuntu 22.04 ขึ้นไปไม่มี FUSE 2 มาให้ | รัน `install.sh` (ข้อ 5) หรือ `sudo apt install libfuse2t64` (22.04: `libfuse2`) ถ้าไม่อยากลง ใช้ `~/Applications/irish-amr-sim.AppImage --appimage-extract-and-run` แทนได้ |
 | `The SUID sandbox helper binary was found, but is not configured correctly` | Ubuntu 24.04 ปิด unprivileged user namespace (AppArmor) ไว้ | ตั้งแต่ v0.4.3 ตัว AppImage เช็คเรื่องนี้แล้วใส่ `--no-sandbox` ให้เอง ถ้ายังเจอ เช่นตอนรันตัวที่แตกไฟล์ออกมาเอง ให้ใส่ `--no-sandbox` ต่อท้ายคำสั่ง |
 | Environment Check มีข้อสีแดง | ขาด package ของ ROS | ดูว่าขาดอะไรด้วย `install.sh --check` แล้วรัน `install.sh` เพื่อลงเฉพาะข้อนั้น |
 | กด Launch แล้วสถานะค้าง หรือ log ขึ้นว่า port ถูกใช้อยู่ | มีโปรแกรมอื่นหรือ process เก่าจับพอร์ต 3001 (map server) หรือ 9090 (rosbridge) ไว้ | ดูว่าใครจับพอร์ตอยู่ด้วย `ss -ltnp \| grep -E ':(3001\|9090) '` ปิดโปรแกรมนั้น แล้วเปิดแอปใหม่ |

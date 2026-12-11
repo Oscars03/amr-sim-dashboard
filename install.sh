@@ -88,19 +88,6 @@ ros_share() { [ -n "$DISTRO" ] && [ -d "/opt/ros/$DISTRO/share/$1" ]; }
 # For each: label_X, check_X (0 = present), install_X, and optional needs_X
 # (a part that must be present first) and optional_X (asked with default No).
 
-label_locale="UTF-8 locale"
-# update-locale writes /etc/default/locale, which a shell only picks up at the next login.
-check_locale() {
-  locale 2>/dev/null | grep -qiE '^LANG=.*utf-?8' ||
-    grep -qsiE '^LANG=.*utf-?8' /etc/default/locale
-}
-install_locale() {
-  apt_install locales &&
-  run "${SUDO[@]}" locale-gen en_US en_US.UTF-8 &&
-  run "${SUDO[@]}" update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 &&
-  export LANG=en_US.UTF-8
-}
-
 label_ros_repo="ROS 2 apt repository (packages.ros.org)"
 check_ros_repo() {
   [ -f "/opt/ros/$DISTRO/setup.bash" ] || dpkg -s ros2-apt-source >/dev/null 2>&1 ||
@@ -207,7 +194,7 @@ EOF
   echo "    $DESKTOP"
 }
 
-PARTS=(locale ros_repo ros_base rosbridge numpy fuse libs nav2 app menu)
+PARTS=(ros_repo ros_base rosbridge numpy fuse libs nav2 app menu)
 
 var() { local n="$1_$2"; printf '%s' "${!n:-}"; }
 is_ok() { "check_$1"; }
