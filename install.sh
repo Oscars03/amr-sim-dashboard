@@ -89,7 +89,11 @@ ros_share() { [ -n "$DISTRO" ] && [ -d "/opt/ros/$DISTRO/share/$1" ]; }
 # (a part that must be present first) and optional_X (asked with default No).
 
 label_locale="UTF-8 locale"
-check_locale() { locale 2>/dev/null | grep -qiE '^LANG=.*utf-?8'; }
+# update-locale writes /etc/default/locale, which a shell only picks up at the next login.
+check_locale() {
+  locale 2>/dev/null | grep -qiE '^LANG=.*utf-?8' ||
+    grep -qsiE '^LANG=.*utf-?8' /etc/default/locale
+}
 install_locale() {
   apt_install locales &&
   run "${SUDO[@]}" locale-gen en_US en_US.UTF-8 &&
