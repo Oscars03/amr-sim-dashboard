@@ -73,6 +73,7 @@
       "output": "release"
     },
     "asar": false,
+    "afterPack": "./after-pack.cjs",
     "mac": {
       "icon": "public/icon.png",
       "target": [

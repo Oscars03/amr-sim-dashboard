@@ -57,10 +57,11 @@ echo
 # ── 1. the bundled workspace is there and is not machine-specific ────────────
 if [ -f "$WS_SETUP" ]; then
   pass "bundled workspace present"
-  if grep -q '/home/' "$WS_SETUP"; then
-    fail "setup.bash carries hardcoded /home/... paths from the build machine"
+  leaked=$(grep -rIl '/home/' "$(dirname "$WS_SETUP")")
+  if [ -n "$leaked" ]; then
+    fail "bundled workspace carries /home/... paths from the build machine: $leaked"
   else
-    pass "setup.bash has no build-machine paths"
+    pass "bundled workspace has no build-machine paths"
   fi
 else
   fail "bundled workspace missing: $WS_SETUP"
