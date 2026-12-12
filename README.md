@@ -20,15 +20,14 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Oscars03/amr-sim-dashboard/m
 The script first lists what the machine already has (✅) and what is missing (❌). Then it asks before installing each missing part, in this order:
 
 1. ROS 2 apt repository
-2. ROS 2: Humble on 22.04, Jazzy on 24.04, Lyrical on 26.04
+2. ROS 2 Desktop, which includes RViz: Humble on 22.04, Jazzy on 24.04, Lyrical on 26.04. If you already have ROS 2 Desktop, this step is skipped
 3. rosbridge and rosapi
 4. numpy
 5. libfuse2, which the AppImage needs to start
 6. Electron's libraries (only the missing ones)
-7. RViz 2 (`ros-base` does not include it)
-8. Nav2 and SLAM Toolbox (optional, skipped if you just press Enter)
-9. The app, saved as `~/Applications/irish-amr-sim.AppImage`
-10. A menu entry
+7. Nav2 and SLAM Toolbox (optional, skipped if you just press Enter)
+8. The app, saved as `~/Applications/irish-amr-sim.AppImage`
+9. A menu entry
 
 It asks for your password only for the `apt` steps. You can run it again at any time, and `--check` only reports without installing anything.
 

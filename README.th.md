@@ -20,15 +20,14 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Oscars03/amr-sim-dashboard/m
 สคริปต์จะแสดงก่อนว่าเครื่องมีอะไรแล้ว (✅) และขาดอะไร (❌) จากนั้นถามทีละข้อก่อนลงส่วนที่ขาด ตามลำดับนี้:
 
 1. ROS 2 apt repository
-2. ROS 2: Humble บน 22.04, Jazzy บน 24.04, Lyrical บน 26.04
+2. ROS 2 Desktop ซึ่งมี RViz มาด้วย: Humble บน 22.04, Jazzy บน 24.04, Lyrical บน 26.04 ถ้ามี ROS 2 Desktop อยู่แล้วจะข้ามข้อนี้
 3. rosbridge และ rosapi
 4. numpy
 5. libfuse2 ซึ่ง AppImage ต้องใช้ตอนเปิด
 6. ไลบรารีของ Electron (ลงเฉพาะตัวที่ขาด)
-7. RViz 2 (`ros-base` ไม่มีให้)
-8. Nav2 และ SLAM Toolbox (เสริม ถ้ากด Enter เฉย ๆ จะข้าม)
-9. ตัวแอป เก็บไว้ที่ `~/Applications/irish-amr-sim.AppImage`
-10. ไอคอนในเมนู
+7. Nav2 และ SLAM Toolbox (เสริม ถ้ากด Enter เฉย ๆ จะข้าม)
+8. ตัวแอป เก็บไว้ที่ `~/Applications/irish-amr-sim.AppImage`
+9. ไอคอนในเมนู
 
 สคริปต์ขอรหัสผ่านเฉพาะขั้นที่ใช้ `apt` รันซ้ำเมื่อไรก็ได้ และ `--check` จะแค่รายงานโดยไม่ลงอะไร
 

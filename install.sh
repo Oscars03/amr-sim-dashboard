@@ -114,17 +114,25 @@ install_ros_repo() {
   return $rc
 }
 
-label_ros_base="ROS 2 ${DISTRO:-?} (ros-base)"
-needs_ros_base=ros_repo
-check_ros_base() { [ -n "$DISTRO" ] && [ -f "/opt/ros/$DISTRO/setup.bash" ]; }
-install_ros_base() {
+# ROS 2 itself, any variant: what rosbridge and Nav2 need first. Not a step of
+# its own (no entry in PARTS); ros_desktop below installs it.
+label_ros_core="ROS 2 ${DISTRO:-?}"
+check_ros_core() { [ -n "$DISTRO" ] && [ -f "/opt/ros/$DISTRO/setup.bash" ]; }
+
+# Desktop, not ros-base: it brings RViz, rqt and the demos, which is what most
+# people running this already have. A machine with only ros-base fails the
+# check (no rviz2), and the install adds the desktop parts on top of it.
+label_ros_desktop="ROS 2 ${DISTRO:-?} Desktop (มี RViz และ rqt มาด้วย)"
+needs_ros_desktop=ros_repo
+check_ros_desktop() { check_ros_core && ros_share rviz2; }
+install_ros_desktop() {
   # docs.ros.org (Humble): update systemd and udev before installing ROS 2 on 22.04.
   if [ "$CODENAME" = jammy ]; then apt_install --only-upgrade systemd udev || return 1; fi
-  apt_install "ros-$DISTRO-ros-base"
+  apt_install "ros-$DISTRO-desktop"
 }
 
 label_rosbridge="rosbridge + rosapi (ที่ dashboard ใช้คุยกับ ROS)"
-needs_rosbridge=ros_base
+needs_rosbridge=ros_core
 check_rosbridge() { ros_share rosbridge_server && ros_share rosapi; }
 install_rosbridge() { apt_install "ros-$DISTRO-rosbridge-suite"; }
 
@@ -141,13 +149,8 @@ check_libs() { [ -z "$(missing_pkgs $APP_LIBS)" ]; }
 # shellcheck disable=SC2046
 install_libs() { apt_install $(missing_pkgs $APP_LIBS); }
 
-label_rviz="RViz 2 (ดู /scan, /odom, TF และแผนที่; ros-base ไม่มีให้)"
-needs_rviz=ros_base
-check_rviz() { ros_share rviz2; }
-install_rviz() { apt_install "ros-$DISTRO-rviz2"; }
-
 label_nav2="Nav2 + SLAM Toolbox (เสริม: สำหรับงาน Nav2/SLAM)"
-needs_nav2=ros_base
+needs_nav2=ros_core
 optional_nav2=1
 check_nav2() { ros_share nav2_bringup && ros_share nav2_mppi_controller && ros_share slam_toolbox && ros_share rviz2; }
 install_nav2() {
@@ -199,7 +202,7 @@ EOF
   echo "    $DESKTOP"
 }
 
-PARTS=(ros_repo ros_base rosbridge numpy fuse libs rviz nav2 app menu)
+PARTS=(ros_repo ros_desktop rosbridge numpy fuse libs nav2 app menu)
 
 var() { local n="$1_$2"; printf '%s' "${!n:-}"; }
 is_ok() { "check_$1"; }
