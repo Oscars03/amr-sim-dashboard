@@ -10,9 +10,10 @@ simulator หุ่นยนต์เคลื่อนที่แบบ 2D บ
 
 ใช้ได้กับ Ubuntu 22.04, 24.04 หรือ 26.04 ทั้ง x86_64 และ arm64 ถ้าใช้ Windows หรือ macOS ให้ลง Ubuntu ใน VM (VirtualBox, VMware, UTM) ให้ RAM อย่างน้อย 4 GB, 2 CPU และเปิด 3D acceleration
 
-เปิด terminal แล้วรันคำสั่งนี้ โดยไม่ต้องใส่ `sudo`:
+เปิด terminal แล้วรัน 2 บรรทัดนี้ บรรทัดแรกใช้ `sudo` ส่วนตัวสคริปต์ไม่ต้องใส่ `sudo`:
 
 ```bash
+sudo apt install -y curl
 bash <(curl -fsSL https://raw.githubusercontent.com/Oscars03/amr-sim-dashboard/main/install.sh)
 ```
 
