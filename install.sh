@@ -141,7 +141,12 @@ check_libs() { [ -z "$(missing_pkgs $APP_LIBS)" ]; }
 # shellcheck disable=SC2046
 install_libs() { apt_install $(missing_pkgs $APP_LIBS); }
 
-label_nav2="Nav2 + SLAM Toolbox + RViz (เสริม: สำหรับงาน Nav2/SLAM)"
+label_rviz="RViz 2 (ดู /scan, /odom, TF และแผนที่; ros-base ไม่มีให้)"
+needs_rviz=ros_base
+check_rviz() { ros_share rviz2; }
+install_rviz() { apt_install "ros-$DISTRO-rviz2"; }
+
+label_nav2="Nav2 + SLAM Toolbox (เสริม: สำหรับงาน Nav2/SLAM)"
 needs_nav2=ros_base
 optional_nav2=1
 check_nav2() { ros_share nav2_bringup && ros_share nav2_mppi_controller && ros_share slam_toolbox && ros_share rviz2; }
@@ -194,7 +199,7 @@ EOF
   echo "    $DESKTOP"
 }
 
-PARTS=(ros_repo ros_base rosbridge numpy fuse libs nav2 app menu)
+PARTS=(ros_repo ros_base rosbridge numpy fuse libs rviz nav2 app menu)
 
 var() { local n="$1_$2"; printf '%s' "${!n:-}"; }
 is_ok() { "check_$1"; }

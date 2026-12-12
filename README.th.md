@@ -25,9 +25,10 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Oscars03/amr-sim-dashboard/m
 4. numpy
 5. libfuse2 ซึ่ง AppImage ต้องใช้ตอนเปิด
 6. ไลบรารีของ Electron (ลงเฉพาะตัวที่ขาด)
-7. Nav2, SLAM Toolbox และ RViz (เสริม ถ้ากด Enter เฉย ๆ จะข้าม)
-8. ตัวแอป เก็บไว้ที่ `~/Applications/irish-amr-sim.AppImage`
-9. ไอคอนในเมนู
+7. RViz 2 (`ros-base` ไม่มีให้)
+8. Nav2 และ SLAM Toolbox (เสริม ถ้ากด Enter เฉย ๆ จะข้าม)
+9. ตัวแอป เก็บไว้ที่ `~/Applications/irish-amr-sim.AppImage`
+10. ไอคอนในเมนู
 
 สคริปต์ขอรหัสผ่านเฉพาะขั้นที่ใช้ `apt` รันซ้ำเมื่อไรก็ได้ และ `--check` จะแค่รายงานโดยไม่ลงอะไร
 

@@ -25,9 +25,10 @@ The script first lists what the machine already has (âœ…) and what is missing (â
 4. numpy
 5. libfuse2, which the AppImage needs to start
 6. Electron's libraries (only the missing ones)
-7. Nav2, SLAM Toolbox and RViz (optional, skipped if you just press Enter)
-8. The app, saved as `~/Applications/irish-amr-sim.AppImage`
-9. A menu entry
+7. RViz 2 (`ros-base` does not include it)
+8. Nav2 and SLAM Toolbox (optional, skipped if you just press Enter)
+9. The app, saved as `~/Applications/irish-amr-sim.AppImage`
+10. A menu entry
 
 It asks for your password only for the `apt` steps. You can run it again at any time, and `--check` only reports without installing anything.
 
