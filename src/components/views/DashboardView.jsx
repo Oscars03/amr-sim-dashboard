@@ -15,6 +15,8 @@ import UpdateProgressModal from '../ui/UpdateProgressModal';
 import ShortcutModal from '../ui/ShortcutModal';
 import CommandPalette from '../ui/CommandPalette';
 import CoachTour from '../ui/CoachTour';
+import irishDark from '/irish-wbg.png?url';
+import irishLight from '/imagermbg.png?url';
 
 const HOST = typeof window !== 'undefined' && window.location.hostname ? window.location.hostname : 'localhost';
 const MAP_SERVER_URL = `http://${HOST}:3001/map`;
@@ -204,6 +206,9 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
   const [cursor, setCursor] = useState("crosshair");
 
   const handleMouseDown = (e) => {
+    // preventDefault below keeps the focus in a text box, where the drive keys
+    // are off. A click on the map means "back to driving".
+    document.activeElement?.blur();
     if (e.button === 0) {
       e.preventDefault();
       dragRef.current = {
@@ -620,12 +625,18 @@ function KeyboardController({ ros, isDark, isShort = true }) {
   const [turnSpeed, setTurnSpeed] = useState(1.0);
   const [webControl, setWebControl] = useState(true);
   const [isHolonomic, setIsHolonomic] = useState(false);
-  const [watchdogEnabled, setWatchdogEnabled] = useState(false);
+
+  const { isWaitingOdom, watchdogEnabled, setWatchdogEnabled } = useAppStore();
 
   const toggleWatchdog = (enabled) => {
     setWatchdogEnabled(enabled);
     if (enabled) setKeys({});
-    if (!ros) return;
+  };
+
+  // Every Launch starts a new sim node with its watchdog off, so send the
+  // setting again once that node is up (its first /odom has arrived).
+  useEffect(() => {
+    if (!ros || isWaitingOdom) return;
     const svc = new ROSLIB.Service({
       ros,
       name: '/amr_simulator/set_parameters',
@@ -635,21 +646,22 @@ function KeyboardController({ ros, isDark, isShort = true }) {
       {
         parameters: [{
           name: 'enable_watchdog',
-          value: { type: 1, bool_value: enabled },  // type 1 = PARAMETER_BOOL
+          value: { type: 1, bool_value: watchdogEnabled },  // type 1 = PARAMETER_BOOL
         }],
       },
       () => { },
       (err) => console.warn('watchdog toggle failed:', err)
     );
-  };
+  }, [ros, isWaitingOdom, watchdogEnabled]);
 
   useEffect(() => {
     const typingInField = () => {
-      const t = document.activeElement?.tagName?.toLowerCase();
-      return t === "input" || t === "textarea" || t === "select";
+      const el = document.activeElement;
+      const t = el?.tagName?.toLowerCase();
+      return (t === "input" && el.type !== "range") || t === "textarea" || t === "select";
     };
     const handleKeyDown = (e) => {
-      if (!webControl || typingInField()) return;
+      if (!webControl || typingInField() || e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key === "Shift") {
         setIsHolonomic(true);
@@ -2403,113 +2415,7 @@ function TopicMonitor({ ros, isDark }) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// NotificationModal Component
-// ─────────────────────────────────────────────────────────────────────────────
-function NotificationModal({ notification, onClose, isDark }) {
-  if (!notification) return null;
-  const { title, message, type = "info", onConfirm } = notification;
-
-  const typeMeta = {
-    success: { icon: "✅", color: "#22c55e", bg: "rgba(34, 197, 94, 0.12)", border: "rgba(34, 197, 94, 0.3)" },
-    error: { icon: "❌", color: "#ef4444", bg: "rgba(239, 68, 68, 0.12)", border: "rgba(239, 68, 68, 0.3)" },
-    warning: { icon: "⚠️", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.12)", border: "rgba(245, 158, 11, 0.3)" },
-    info: { icon: "ℹ️", color: "#3b82f6", bg: "rgba(59, 130, 246, 0.12)", border: "rgba(59, 130, 246, 0.3)" },
-  }[type] || { icon: "ℹ️", color: "#3b82f6", bg: "rgba(59, 130, 246, 0.12)", border: "rgba(59, 130, 246, 0.3)" };
-
-  return (
-    <div
-      style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: "rgba(0, 0, 0, 0.65)",
-        backdropFilter: "blur(8px)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 99999,
-      }}
-    >
-      <div
-        style={{
-          width: "420px",
-          maxWidth: "90vw",
-          background: isDark ? "#12121c" : "#ffffff",
-          border: `1px solid ${isDark ? "rgba(255, 255, 255, 0.15)" : "rgba(0, 0, 0, 0.1)"}`,
-          borderRadius: "16px",
-          padding: "24px",
-          boxShadow: isDark ? "0 20px 50px rgba(0, 0, 0, 0.8)" : "0 20px 50px rgba(0, 0, 0, 0.15)",
-          display: "flex",
-          flexDirection: "column",
-          gap: "16px",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <div
-            style={{
-              width: "42px",
-              height: "42px",
-              borderRadius: "12px",
-              background: typeMeta.bg,
-              border: `1px solid ${typeMeta.border}`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "20px",
-              flexShrink: 0,
-            }}
-          >
-            {typeMeta.icon}
-          </div>
-          <div>
-            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: isDark ? "#f8fafc" : "#0f172a" }}>
-              {title}
-            </h3>
-          </div>
-        </div>
-
-        <div style={{ fontSize: "13.5px", lineHeight: "1.5", color: isDark ? "#cbd5e1" : "#475569", whiteSpace: "pre-wrap" }}>
-          {message}
-        </div>
-
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px" }}>
-          <button
-            type="button"
-            onClick={() => {
-              if (onConfirm) onConfirm();
-              onClose();
-            }}
-            style={{
-              padding: "10px 24px",
-              borderRadius: "10px",
-              border: "none",
-              background: typeMeta.color,
-              color: "#ffffff",
-              fontWeight: 700,
-              fontSize: "14px",
-              cursor: "pointer",
-              boxShadow: `0 4px 14px ${typeMeta.color}55`,
-              transition: "transform 0.15s",
-            }}
-            onMouseOver={(e) => (e.currentTarget.style.transform = "scale(1.02)")}
-            onMouseOut={(e) => (e.currentTarget.style.transform = "scale(1)")}
-          >
-            OK
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// ─────────────────────────────────────────────────────────────────────────────
-// PoseSingle — single-field readout used in inspector tabs
-// ─────────────────────────────────────────────────────────────────────────────
-const PoseSingle = React.memo(function PoseSingle({ poseRef, field, unit, isAngle, compact }) {
+const PoseSingle = React.memo(function PoseSingle({ poseRef, field, unit, isAngle }) {
   const [val, setVal] = React.useState(null);
   React.useEffect(() => {
     let prev = null;
@@ -2521,11 +2427,8 @@ const PoseSingle = React.memo(function PoseSingle({ poseRef, field, unit, isAngl
   const raw = val?.[field];
   const fmt = typeof raw === 'number' ? (isAngle ? raw.toFixed(1) : raw.toFixed(2)) : '-';
   const disp = typeof raw === 'number' && isAngle ? `${fmt}°` : fmt;
-  if (compact) return (
-    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13, color: 'var(--c-accent)' }}>{field.toUpperCase()} <strong style={{ fontWeight: 800 }}>{disp}</strong>{unit !== '°' && !isAngle ? unit : ''}</span>
-  );
   return (
-    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 24, fontWeight: 800, color: 'var(--c-accent)' }}>{disp}<span style={{ fontSize: 13, marginLeft: 4, color: 'var(--c-text-2)', fontWeight: 600 }}>{isAngle ? '' : unit}</span></span>
+    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13, color: 'var(--c-accent)' }}>{field.toUpperCase()} <strong style={{ fontWeight: 800 }}>{disp}</strong>{unit !== '°' && !isAngle ? unit : ''}</span>
   );
 });
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2550,15 +2453,13 @@ export default function DashboardView() {
     setIsDark,
     isWaitingOdom,
     setIsWaitingOdom,
+    showNotice,
+    hideNotice,
   } = useAppStore();
   const simSelectorRef = useRef(null);
   const [appVersion, setAppVersion] = useState("0.0.0");
   const [updateInfo, setUpdateInfo] = useState(null);
-  const [showStatusToast, setShowStatusToast] = useState(false);
   const [isFollowingRobot, setIsFollowingRobot] = useState(true);
-  const toastTimerRef = useRef(null);
-
-  const [notification, setNotification] = useState(null);
   const [effectActive, setEffectActive] = useState(false);
   const effectActiveRef = useRef(false);
   const [effectStartTime, setEffectStartTime] = useState(0);
@@ -2566,11 +2467,6 @@ export default function DashboardView() {
 
   const [collisionActive, setCollisionActive] = useState(false);
   const collisionActiveRef = useRef(false);
-  const [showCollisionToast, setShowCollisionToast] = useState(false);
-  const collisionToastTimerRef = useRef(null);
-
-  const [showTriggerToast, setShowTriggerToast] = useState(false);
-  const triggerToastTimerRef = useRef(null);
 
   const handleTriggerCamera = useCallback(() => {
     if (!rosObj) return;
@@ -2580,10 +2476,8 @@ export default function DashboardView() {
       messageType: 'std_msgs/msg/Empty',
     });
     triggerTopic.publish({});
-    setShowTriggerToast(true);
-    if (triggerToastTimerRef.current) clearTimeout(triggerToastTimerRef.current);
-    triggerToastTimerRef.current = setTimeout(() => setShowTriggerToast(false), 2000);
-  }, [rosObj]);
+    showNotice('info', 'Camera shutter sent (/camera/shutter)', 2000);
+  }, [rosObj, showNotice]);
 
   // Live robot state consumed by the canvas at frame rate. NOT React state:
   // /odom and /joint_states arrive at 20 Hz and must not reconcile the view.
@@ -2592,24 +2486,23 @@ export default function DashboardView() {
   const worldMapRef = useRef(null);
 
   // Idle watchdog: stop the sim after IDLE_STOP_MS without robot movement.
-  const [idleStopped, setIdleStopped] = useState(false);
   const lastMoveRef = useRef(0);
   const lastPoseRef = useRef(null);
   const idleStopFiredRef = useRef(false);
 
   const markActive = useCallback(() => {
     lastMoveRef.current = Date.now();
+    if (idleStopFiredRef.current) hideNotice(true); // the "stopped, idle" one
     idleStopFiredRef.current = false;
-    setIdleStopped(false); // no-op re-render if already false
-  }, []);
+  }, [hideNotice]);
 
-  // Seed the idle clock on mount. markActive() would do it, but it also calls
-  // setIdleStopped, and a setState straight from an effect body is a cascading
-  // render -- the refs are all this needs.
+  // Seed the idle clock on mount.
   useEffect(() => {
     lastMoveRef.current = Date.now();
     idleStopFiredRef.current = false;
-  }, []);
+    // Coming back from another page launches the sim again.
+    return () => { if (idleStopFiredRef.current) hideNotice(true); };
+  }, [hideNotice]);
 
   // Movement detector, called from the /odom handler -- a stationary robot
   // still streams /odom, so compare successive poses, not message arrival.
@@ -2636,18 +2529,14 @@ export default function DashboardView() {
         if (st?.status !== "running") return;
         idleStopFiredRef.current = true;
         await fetch(STOP_URL, { method: "POST" });
-        setIdleStopped(true);
+        showNotice('warn', 'Simulation stopped after 1 h without movement. Press Launch to start it again.', 0);
         setIsWaitingOdom(false);
       } catch {
         /* map-server unreachable -- try again next tick */
       }
     }, IDLE_CHECK_MS);
     return () => clearInterval(iv);
-  }, [setIsWaitingOdom]);
-
-  // The manual update check lives in Header (its own handleUpdate); the copy
-  // that used to sit here was never wired to anything. Update toasts still
-  // arrive through the onUpdateStatus subscription below.
+  }, [setIsWaitingOdom, showNotice]);
 
   useEffect(() => {
     if (window.electronAPI) {
@@ -2656,17 +2545,15 @@ export default function DashboardView() {
       });
       const unsubscribe = window.electronAPI.onUpdateStatus((info) => {
         setUpdateInfo(info);
-        setShowStatusToast(true);
-        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-        if (info.status !== 'downloading') {
-          toastTimerRef.current = setTimeout(() => {
-            setShowStatusToast(false);
-          }, 10000);
-        }
+        // available / downloading / downloaded open UpdateProgressModal instead
+        if (info.status === 'checking') showNotice('info', 'Checking for updates...', 10000);
+        else if (info.status === 'not-available') showNotice('success', info.message);
+        else if (info.status === 'error') showNotice('danger', `Update error: ${info.message}`, 10000);
+        else if (info.status === 'available') hideNotice(); // "Checking for updates..."
       });
       return () => unsubscribe && unsubscribe();
     }
-  }, []);
+  }, [showNotice, hideNotice]);
 
   const mapWrapRef = useRef(null);
   const [canvasSize, setCanvasSize] = useState({ w: 400, h: 300 });
@@ -2766,11 +2653,9 @@ export default function DashboardView() {
     collisionTopic.subscribe((msg) => {
       const wasActive = collisionActiveRef.current;
       if (msg.data && !wasActive) {
-        // Rising edge only -- avoid spamming a toast every tick while the
+        // Rising edge only -- avoid a new notice every tick while the
         // robot stays pinned against a wall.
-        setShowCollisionToast(true);
-        if (collisionToastTimerRef.current) clearTimeout(collisionToastTimerRef.current);
-        collisionToastTimerRef.current = setTimeout(() => setShowCollisionToast(false), 2500);
+        showNotice('danger', 'Collision detected', 2500);
       }
       collisionActiveRef.current = msg.data;
       setCollisionActive(msg.data);
@@ -2796,7 +2681,7 @@ export default function DashboardView() {
       collisionTopic.unsubscribe();
       jointStatesTopic.unsubscribe();
     };
-  }, [rosObj, noteMovement, setIsWaitingOdom]);
+  }, [rosObj, noteMovement, setIsWaitingOdom, showNotice]);
 
   // Both fetchers take the file explicitly and depend on nothing, so their
   // identity is stable. They used to fall back to activeWorld/activeRobot,
@@ -2923,13 +2808,14 @@ export default function DashboardView() {
     unknown: { color: 'var(--c-text-3)', label: 'ROS2 ...' },
   }[rosEnvState];
 
-  // ── Inspector tab state (persisted in localStorage)
+  // ── Inspector tab: Drive each time the app opens; kept for the session, so
+  // coming back from Create Robot / World returns to the same tab.
   const [activeTab, setActiveTab] = useState(() => {
-    try { return localStorage.getItem('inspector-tab') || 'telemetry'; } catch { return 'telemetry'; }
+    try { return sessionStorage.getItem('inspector-tab') || 'drive'; } catch { return 'drive'; }
   });
   const setTab = (t) => {
     setActiveTab(t);
-    try { localStorage.setItem('inspector-tab', t); } catch { /* ignore storage errors */ }
+    try { sessionStorage.setItem('inspector-tab', t); } catch { /* ignore storage errors */ }
   };
   const [inspOpen, setInspOpen] = useState(() => {
     try { return localStorage.getItem('inspector-open') !== 'false'; } catch { return true; }
@@ -2943,21 +2829,16 @@ export default function DashboardView() {
   };
 
   const TAB_ICONS = {
-    telemetry: (
+    drive: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+        <path d="M15 7.5V2H9v5.5l3 3 3-3z" /><path d="M7.5 9H2v6h5.5l3-3-3-3z" />
+        <path d="M16.5 9l-3 3 3 3H22V9h-5.5z" /><path d="M9 16.5V22h6v-5.5l-3-3-3 3z" />
       </svg>
     ),
     setup: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
         <circle cx="12" cy="12" r="3" />
-      </svg>
-    ),
-    drive: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M15 7.5V2H9v5.5l3 3 3-3z" /><path d="M7.5 9H2v6h5.5l3-3-3-3z" />
-        <path d="M16.5 9l-3 3 3 3H22V9h-5.5z" /><path d="M9 16.5V22h6v-5.5l-3-3-3 3z" />
       </svg>
     ),
     console: (
@@ -2996,28 +2877,21 @@ export default function DashboardView() {
       id: 'reset-pose',
       label: 'Reset Robot Pose',
       desc: 'Move the robot back to the spawn pose',
-      shortcut: 'Alt+R',
       run: () => {
         resetRobotPose(rosObj);
       },
-    },
-    {
-      id: 'tab-telemetry',
-      label: 'Switch to Telemetry Tab',
-      desc: 'View live robot odometry and collision status',
-      run: () => { setTab('telemetry'); if (!inspOpen) setInspOpen(true); },
-    },
-    {
-      id: 'tab-setup',
-      label: 'Switch to Setup Tab',
-      desc: 'Configure robot, map, and spawn coordinates',
-      run: () => { setTab('setup'); if (!inspOpen) setInspOpen(true); },
     },
     {
       id: 'tab-drive',
       label: 'Switch to Drive Tab',
       desc: 'Teleoperate robot using 3x3 directional keypad',
       run: () => { setTab('drive'); if (!inspOpen) setInspOpen(true); },
+    },
+    {
+      id: 'tab-setup',
+      label: 'Switch to Setup Tab',
+      desc: 'Configure robot, map, and spawn coordinates',
+      run: () => { setTab('setup'); if (!inspOpen) setInspOpen(true); },
     },
     {
       id: 'tab-console',
@@ -3070,67 +2944,7 @@ export default function DashboardView() {
       <ShortcutModal isOpen={showShortcuts} onClose={() => setShowShortcuts(false)} isDark={isDark} />
       <CommandPalette isOpen={showCommandPalette} onClose={() => setShowCommandPalette(false)} isDark={isDark} actions={paletteActions} />
       <CoachTour isDark={isDark} />
-      {/* ── Toasts ──────────────────────────────────────────────────────── */}
-      {showStatusToast && updateInfo && updateInfo.status !== 'downloading' && updateInfo.status !== 'downloaded' && (
-        <div style={{
-          position: 'fixed', top: '64px', left: '50%', transform: 'translateX(-50%)',
-          zIndex: 9999, display: 'flex', alignItems: 'center', gap: '10px',
-          background: isDark ? '#1b5e20' : '#e8f5e9', color: isDark ? '#81c784' : '#2e7d32',
-          border: '1px solid #4caf50', padding: '8px 18px', borderRadius: '24px',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.15)', fontSize: '13px', fontWeight: 600,
-        }}>
-          <span>{updateInfo.status === 'checking' ? 'Checking for updates...' : updateInfo.status === 'available' ? 'Update available!' : updateInfo.status === 'error' ? `Error: ${updateInfo.message}` : updateInfo.message || 'No update available'}</span>
-          <button onClick={() => setShowStatusToast(false)} style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0 }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-          </button>
-        </div>
-      )}
-      {showCollisionToast && (
-        <div style={{
-          position: 'fixed', top: '64px', left: '50%', transform: 'translateX(-50%)',
-          zIndex: 9999, display: 'flex', alignItems: 'center', gap: '10px',
-          background: isDark ? '#b71c1c' : '#ffebee', color: isDark ? '#ffcdd2' : '#c62828',
-          border: `1px solid ${isDark ? '#ef5350' : '#ef9a9a'}`, padding: '8px 18px',
-          borderRadius: '24px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', fontSize: '13px', fontWeight: 600,
-        }}>
-          <span>Collision detected</span>
-          <button onClick={() => setShowCollisionToast(false)} style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0 }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-          </button>
-        </div>
-      )}
-      {showTriggerToast && (
-        <div style={{
-          position: 'fixed', top: '64px', left: '50%', transform: 'translateX(-50%)',
-          zIndex: 9999, display: 'flex', alignItems: 'center', gap: '10px',
-          background: isDark ? '#0f2942' : '#e0f2fe', color: isDark ? '#38bdf8' : '#0369a1',
-          border: `1px solid ${isDark ? '#0284c7' : '#bae6fd'}`, padding: '8px 18px',
-          borderRadius: '24px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', fontSize: '13px', fontWeight: 600,
-        }}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-            <circle cx="12" cy="13" r="4"/>
-          </svg>
-          <span>Camera Shutter sent (/camera/shutter)</span>
-          <button onClick={() => setShowTriggerToast(false)} style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0 }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-          </button>
-        </div>
-      )}
-      {idleStopped && (
-        <div style={{
-          position: 'fixed', top: '64px', left: '50%', transform: 'translateX(-50%)',
-          zIndex: 9999, display: 'flex', alignItems: 'center', gap: '10px',
-          background: isDark ? '#3a2c05' : '#fff8e1', color: isDark ? '#ffe082' : '#8d6e00',
-          border: `1px solid ${isDark ? '#ffb300' : '#ffe082'}`, padding: '8px 18px',
-          borderRadius: '24px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', fontSize: '13px', fontWeight: 600,
-        }}>
-          <span>Simulation stopped — idle 1 h. Press Launch to resume.</span>
-        </div>
-      )}
-
       <UpdateProgressModal updateInfo={updateInfo} appVersion={appVersion} onClose={() => setUpdateInfo(null)} />
-      <NotificationModal notification={notification} onClose={() => setNotification(null)} isDark={isDark} />
 
 
       {/* ── Main shell: canvas | inspector ──────────────────────────── */}
@@ -3404,48 +3218,6 @@ export default function DashboardView() {
                 {/* Scrollable content */}
                 <div className="scrollable" style={{ flex: 1, overflow: 'hidden auto', padding: '12px 16px' }}>
 
-                  {/* ── TELEMETRY ────────────── */}
-                  {activeTab === 'telemetry' && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      {/* X card */}
-                      <div style={{ borderRadius: 12, overflow: 'hidden', background: isDark ? '#161c25' : '#f8fafc', border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}` }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px' }}>
-                          <span style={{ fontSize: 24, fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--c-text-3)' }}>X</span>
-                          <PoseSingle poseRef={poseRef} field="x" unit="m" />
-                        </div>
-                      </div>
-                      {/* Y card */}
-                      <div style={{ borderRadius: 12, overflow: 'hidden', background: isDark ? '#161c25' : '#f8fafc', border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}` }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px' }}>
-                          <span style={{ fontSize: 24, fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--c-text-3)' }}>Y</span>
-                          <PoseSingle poseRef={poseRef} field="y" unit="m" />
-                        </div>
-                      </div>
-                      {/* Angle card */}
-                      <div style={{ borderRadius: 12, overflow: 'hidden', background: isDark ? '#161c25' : '#f8fafc', border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}` }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px' }}>
-                          <span style={{ fontSize: 24, fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--c-text-3)' }}>ANGLE</span>
-                          <PoseSingle poseRef={poseRef} field="theta" unit="°" isAngle />
-                        </div>
-                      </div>
-                      {/* Collision chip */}
-                      <div style={{
-                        display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
-                        borderRadius: 12, border: `1px solid ${collisionActive ? 'var(--c-danger)' : 'var(--c-success)'}`,
-                        background: collisionActive ? 'var(--c-danger-bg)' : 'var(--c-success-bg)',
-                        fontSize: 12, fontWeight: 800,
-                        color: collisionActive ? 'var(--c-danger)' : 'var(--c-success)',
-                      }}>
-                        <div style={{
-                          width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
-                          background: collisionActive ? 'var(--c-danger)' : 'var(--c-success)',
-                          boxShadow: `0 0 6px ${collisionActive ? 'var(--c-danger)' : 'var(--c-success)'}`,
-                        }} />
-                        {collisionActive ? 'Collision Detected' : 'Collision OK'}
-                      </div>
-                    </div>
-                  )}
-
                   {/* ── SETUP ────────────────── */}
                   {/* Kept mounted on every tab: SimSelector's init effect fetches
                       the robot/world lists and auto-launches the sim, so gating
@@ -3463,7 +3235,7 @@ export default function DashboardView() {
 
                   {/* ── DRIVE ─────────────────── */}
                   {/* Kept mounted on every tab so keyboard teleop keeps working
-                      when the inspector is on Setup / Telemetry / Console. */}
+                      when the inspector is on Setup / Console. */}
                   <div style={{ display: activeTab === 'drive' ? 'flex' : 'none', flexDirection: 'column', gap: 12 }}>
                     {/* Compact odom strip */}
                     <div style={{
@@ -3471,11 +3243,11 @@ export default function DashboardView() {
                       background: 'var(--c-panel-2)', borderRadius: 'var(--r-md)', padding: '8px 10px',
                       display: 'flex', gap: 10, justifyContent: 'center', alignItems: 'center',
                     }}>
-                      <PoseSingle poseRef={poseRef} field="x" unit="m" compact />
+                      <PoseSingle poseRef={poseRef} field="x" unit="m" />
                       <span style={{ color: 'var(--c-border-2)' }}>|</span>
-                      <PoseSingle poseRef={poseRef} field="y" unit="m" compact />
+                      <PoseSingle poseRef={poseRef} field="y" unit="m" />
                       <span style={{ color: 'var(--c-border-2)' }}>|</span>
-                      <PoseSingle poseRef={poseRef} field="theta" unit="°" isAngle compact />
+                      <PoseSingle poseRef={poseRef} field="theta" unit="°" isAngle />
                     </div>
                     <KeyboardController ros={rosObj} isDark={isDark} />
                   </div>
@@ -3633,6 +3405,10 @@ export default function DashboardView() {
 
           {/* RTF (1 Hz update) */}
           <span style={{ padding: '0 10px' }}>RTF {statusRtf}</span>
+
+          <div style={{ flex: 1 }} />
+          <span style={{ marginRight: 8, fontFamily: 'var(--font-ui)' }}>Developed at</span>
+          <img src={isDark ? irishDark : irishLight} alt="IRiSH, Intelligent Robot and Industrial System Hub" title="IRiSH: Intelligent Robot and Industrial System Hub" style={{ height: 22 }} />
         </div>
       </div>
     </>

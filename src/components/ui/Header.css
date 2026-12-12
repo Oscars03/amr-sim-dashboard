@@ -53,6 +53,78 @@
 .app-header.dark  .header-badge { background: var(--c-panel-2); color: var(--c-text-3); border: 1px solid var(--c-border); }
 .app-header.light .header-badge { background: var(--c-panel-2); color: var(--c-text-2); border: 1px solid var(--c-border); }
 
+/* Back to the simulator, on the Create Robot and Create World pages */
+.hdr-back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 14px 0 8px;
+  margin-right: 6px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-accent-h);
+  background: var(--c-accent-bg);
+  color: var(--c-accent-h);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.hdr-back:hover {
+  background: var(--c-accent-h);
+  color: var(--c-bg);
+}
+
+/* ── Notices: the free space between left and right ───────────────────────── */
+.header-notice-slot {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+}
+
+.header-notice {
+  --notice: var(--c-accent);
+  --notice-bg: var(--c-accent-bg);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px 14px;
+  border: 1px solid var(--notice);
+  border-radius: var(--r-pill);
+  background: var(--notice-bg);
+  color: var(--c-text-1);
+  font-size: 13px;
+  font-weight: 600;
+  animation: fade-in 0.15s var(--ease-out);
+}
+
+.header-notice.success { --notice: var(--c-success); --notice-bg: var(--c-success-bg); }
+.header-notice.warn    { --notice: var(--c-warn);    --notice-bg: var(--c-warn-bg); }
+.header-notice.danger  { --notice: var(--c-danger);  --notice-bg: var(--c-danger-bg); }
+
+.header-notice span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-notice button {
+  display: flex;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--c-text-2);
+  cursor: pointer;
+}
+
 /* ── Right ────────────────────────────────────────────────────────────────── */
 .header-right {
   display: flex;
