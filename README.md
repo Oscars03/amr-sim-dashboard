@@ -67,7 +67,6 @@ While the sim is `RUNNING`, any ROS 2 node on the same machine can use these top
 | Topic | Type | Direction |
 | --- | --- | --- |
 | `/cmd_vel` | `geometry_msgs/Twist` | to the sim: drives the robot |
-| `/initialpose` | `geometry_msgs/PoseWithCovarianceStamped` | to the sim: moves the robot to a pose |
 | `/odom` | `nav_msgs/Odometry` | from the sim: wheel odometry |
 | `/ground_truth/odom` | `nav_msgs/Odometry` | from the sim: true pose |
 | `/scan` | `sensor_msgs/LaserScan` | from the sim |
@@ -75,6 +74,9 @@ While the sim is `RUNNING`, any ROS 2 node on the same machine can use these top
 | `/joint_states` | `sensor_msgs/JointState` | from the sim |
 | `/camera/image_raw` | `sensor_msgs/Image` | from the sim |
 | `/collision` | `std_msgs/Bool` | from the sim |
+| `/reset_pose` (service) | `std_srvs/Trigger` | to the sim: puts the robot back at its spawn pose |
+
+`/initialpose` (2D Pose Estimate in RViz) does not move the robot. As on a real robot, it is only for your localization node, such as AMCL.
 
 To drive from your own node, press Terminal in the app first, so the app stops publishing `/cmd_vel`. The robot keeps following the last command until it gets a new one. Turn on the watchdog in the app to make it stop 0.5 s after the commands stop. If you started the app with a `ROS_DOMAIN_ID`, use the same number in the terminal.
 
@@ -96,7 +98,7 @@ Run `install.sh --check` first: it lists anything missing.
 
 | Test | Result |
 | --- | --- |
-| Sim unit tests (pytest) | 146/146 |
+| Sim unit tests (pytest) | 147/147 |
 | Dashboard unit tests (vitest) and lint | 117/117 |
 | Drive every robot in every world | 6/6 |
 | Every topic above, in and out, on all 3 robots | works |

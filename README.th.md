@@ -67,7 +67,6 @@ bash <(wget -qO- https://raw.githubusercontent.com/Oscars03/amr-sim-dashboard/ma
 | Topic | Type | ทิศทาง |
 | --- | --- | --- |
 | `/cmd_vel` | `geometry_msgs/Twist` | เข้า sim: ขับหุ่น |
-| `/initialpose` | `geometry_msgs/PoseWithCovarianceStamped` | เข้า sim: ย้ายหุ่นไปที่ pose นั้น |
 | `/odom` | `nav_msgs/Odometry` | ออกจาก sim: odometry จากล้อ |
 | `/ground_truth/odom` | `nav_msgs/Odometry` | ออกจาก sim: ตำแหน่งจริง |
 | `/scan` | `sensor_msgs/LaserScan` | ออกจาก sim |
@@ -75,6 +74,9 @@ bash <(wget -qO- https://raw.githubusercontent.com/Oscars03/amr-sim-dashboard/ma
 | `/joint_states` | `sensor_msgs/JointState` | ออกจาก sim |
 | `/camera/image_raw` | `sensor_msgs/Image` | ออกจาก sim |
 | `/collision` | `std_msgs/Bool` | ออกจาก sim |
+| `/reset_pose` (service) | `std_srvs/Trigger` | เข้า sim: พาหุ่นกลับไปที่ spawn pose |
+
+`/initialpose` (ปุ่ม 2D Pose Estimate ใน RViz) ไม่ย้ายหุ่น เหมือนหุ่นจริง topic นี้มีไว้บอก node localization เช่น AMCL เท่านั้น
 
 ถ้าจะขับจาก node ของตัวเอง ให้กด Terminal ในแอปก่อน แอปจะได้หยุด publish `/cmd_vel` หุ่นจะวิ่งตามคำสั่งล่าสุดไปเรื่อย ๆ จนกว่าจะได้คำสั่งใหม่ ถ้าอยากให้หยุดเองใน 0.5 วินาทีหลังคำสั่งขาด ให้เปิด watchdog ในแอป ถ้าเปิดแอปด้วย `ROS_DOMAIN_ID` ให้ใช้เลขเดียวกันใน terminal
 
@@ -96,7 +98,7 @@ bash <(wget -qO- https://raw.githubusercontent.com/Oscars03/amr-sim-dashboard/ma
 
 | ทดสอบ | ผล |
 | --- | --- |
-| unit test ฝั่ง sim (pytest) | 146/146 |
+| unit test ฝั่ง sim (pytest) | 147/147 |
 | unit test ฝั่ง dashboard (vitest) และ lint | 117/117 |
 | ขับหุ่นทุกตัวในทุกแผนที่ | 6/6 |
 | topic ทุกตัวในตารางด้านบน ทั้งเข้าและออก กับหุ่นทั้ง 3 ตัว | ใช้ได้ |

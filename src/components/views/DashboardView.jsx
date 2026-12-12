@@ -36,6 +36,21 @@ import { parseURDF, drawRobot, normaliseMap, buildTransform, pxPerMetre, easePos
 import { twistFromKeys } from '../../utils/teleop';
 import { makeFrameGate } from '../../utils/frameGate';
 
+// Puts the sim robot at the spawn pose from Setup. Not /initialpose: as on a real
+// robot, that topic belongs to the localization and does not move anything.
+function resetRobotPose(ros) {
+  if (!ros) return;
+  const { spawnPose } = useAppStore.getState();
+  const pose = [Number(spawnPose?.x) || 0, Number(spawnPose?.y) || 0, ((Number(spawnPose?.yaw) || 0) * Math.PI) / 180];
+  const fail = (err) => console.warn('[ResetPose] failed:', err);
+  new ROSLIB.Service({ ros, name: '/amr_simulator/set_parameters', serviceType: 'rcl_interfaces/srv/SetParameters' })
+    .callService(
+      { parameters: [{ name: 'initial_pose', value: { type: 8, double_array_value: pose } }] },  // type 8 = PARAMETER_DOUBLE_ARRAY
+      () => new ROSLIB.Service({ ros, name: '/reset_pose', serviceType: 'std_srvs/srv/Trigger' }).callService({}, () => { }, fail),
+      fail
+    );
+}
+
 // Pan that reproduces the current follow view, for handing over when follow is
 // released. Pass the same eased pose the follow camera draws from (not the raw
 // /odom pose) so the view doesn't jump at the moment the user grabs it.
@@ -2980,32 +2995,10 @@ export default function DashboardView() {
     {
       id: 'reset-pose',
       label: 'Reset Robot Pose',
-      desc: 'Publish initialpose to reset robot to spawn location',
+      desc: 'Move the robot back to the spawn pose',
       shortcut: 'Alt+R',
       run: () => {
-        if (!rosObj) return;
-        const { spawnPose: curSpawn } = useAppStore.getState();
-        const sx = Number(curSpawn?.x) || 0;
-        const sy = Number(curSpawn?.y) || 0;
-        const syawDeg = Number(curSpawn?.yaw) || 0;
-        const syawRad = (syawDeg * Math.PI) / 180;
-        const qz = Math.sin(syawRad / 2);
-        const qw = Math.cos(syawRad / 2);
-        const initPoseTopic = new ROSLIB.Topic({
-          ros: rosObj,
-          name: '/initialpose',
-          messageType: 'geometry_msgs/msg/PoseWithCovarianceStamped',
-        });
-        initPoseTopic.publish({
-          header: { frame_id: 'map' },
-          pose: {
-            pose: {
-              position: { x: sx, y: sy, z: 0.0 },
-              orientation: { x: 0.0, y: 0.0, z: qz, w: qw },
-            },
-            covariance: new Array(36).fill(0),
-          },
-        });
+        resetRobotPose(rosObj);
       },
     },
     {
@@ -3179,32 +3172,7 @@ export default function DashboardView() {
                 )}
               </div>
               <button
-                onClick={() => {
-                  if (!rosObj) { console.warn('[ResetPose] no rosObj'); return; }
-                  const { spawnPose: curSpawn } = useAppStore.getState();
-                  const sx = Number(curSpawn?.x) || 0;
-                  const sy = Number(curSpawn?.y) || 0;
-                  const syawDeg = Number(curSpawn?.yaw) || 0;
-                  const syawRad = (syawDeg * Math.PI) / 180;
-                  const qz = Math.sin(syawRad / 2);
-                  const qw = Math.cos(syawRad / 2);
-
-                  const initPoseTopic = new ROSLIB.Topic({
-                    ros: rosObj,
-                    name: '/initialpose',
-                    messageType: 'geometry_msgs/msg/PoseWithCovarianceStamped',
-                  });
-                  initPoseTopic.publish({
-                    header: { frame_id: 'map' },
-                    pose: {
-                      pose: {
-                        position: { x: sx, y: sy, z: 0.0 },
-                        orientation: { x: 0.0, y: 0.0, z: qz, w: qw },
-                      },
-                      covariance: new Array(36).fill(0),
-                    },
-                  });
-                }}
+                onClick={() => resetRobotPose(rosObj)}
                 title="Reset robot to configured spawn pose"
                 style={{
                   display: 'flex', alignItems: 'center', gap: 6,

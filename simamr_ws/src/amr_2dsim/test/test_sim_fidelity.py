@@ -13,7 +13,6 @@ import math
 import numpy as np
 import pytest
 import rclpy
-from geometry_msgs.msg import PoseWithCovarianceStamped
 
 import default_trace as D
 from amr_2dsim.simulator_node import (_DEFAULTS, FIDELITY_KEYS, AmrSimulator, parse_sim_config)
@@ -336,13 +335,11 @@ def test_ground_truth_stays_true_under_every_odometry_error(monkeypatch, tmp_pat
     assert math.dist(odom[-1]['pos'][:2], gt[-1]['pos'][:2]) > 0.01
 
 
-def test_initialpose_restarts_odometry_at_the_new_pose(monkeypatch, tmp_path):
+def test_reset_restarts_odometry_at_the_new_pose(monkeypatch, tmp_path):
     with sim(monkeypatch, tmp_path, tags='<odom_yaw_scale>1.271</odom_yaw_scale>') as node:
         drive(node, 0.3, 0.2, 40)
-        msg = PoseWithCovarianceStamped()
-        msg.pose.pose.position.x, msg.pose.pose.position.y = 2.0, -1.0
-        msg.pose.pose.orientation.z, msg.pose.pose.orientation.w = math.sin(0.25), math.cos(0.25)
-        node.initial_pose_topic_callback(msg)
+        node._initial_pose = (2.0, -1.0, 0.5)
+        node.reset_pose_topic_callback(None)
         assert node.odom_pose == pytest.approx({'x': 2.0, 'y': -1.0, 'theta': 0.5})
         drive(node, 0.0, 0.0, 1)
         assert node.rec['odom'].items[-1]['pos'][:2] == pytest.approx([2.0, -1.0])
