@@ -32,16 +32,31 @@ const IDLE_CHECK_MS = 60 * 1000;
 const IDLE_MOVE_EPS_M = 0.02;   // metres
 const IDLE_MOVE_EPS_DEG = 1.0;  // degrees
 
-import { parseURDF, drawRobot, normaliseMap, buildTransform, easePose } from '../../utils/robot';
+import { parseURDF, drawRobot, normaliseMap, buildTransform, pxPerMetre, easePose } from '../../utils/robot';
 import { twistFromKeys } from '../../utils/teleop';
 import { makeFrameGate } from '../../utils/frameGate';
+
+// Puts the sim robot at the spawn pose from Setup. Not /initialpose: as on a real
+// robot, that topic belongs to the localization and does not move anything.
+function resetRobotPose(ros) {
+  if (!ros) return;
+  const { spawnPose } = useAppStore.getState();
+  const pose = [Number(spawnPose?.x) || 0, Number(spawnPose?.y) || 0, ((Number(spawnPose?.yaw) || 0) * Math.PI) / 180];
+  const fail = (err) => console.warn('[ResetPose] failed:', err);
+  new ROSLIB.Service({ ros, name: '/amr_simulator/set_parameters', serviceType: 'rcl_interfaces/srv/SetParameters' })
+    .callService(
+      { parameters: [{ name: 'initial_pose', value: { type: 8, double_array_value: pose } }] },  // type 8 = PARAMETER_DOUBLE_ARRAY
+      () => new ROSLIB.Service({ ros, name: '/reset_pose', serviceType: 'std_srvs/srv/Trigger' }).callService({}, () => { }, fail),
+      fail
+    );
+}
 
 // Pan that reproduces the current follow view, for handing over when follow is
 // released. Pass the same eased pose the follow camera draws from (not the raw
 // /odom pose) so the view doesn't jump at the moment the user grabs it.
-function getFollowPan(pose, mapData, width, height, view) {
+function getFollowPan(pose, mapData, urdf, width, height, view) {
   if (!pose || pose.x === "-" || !mapData?.map_info) return { panX: view.panX, panY: view.panY };
-  const { scale, offsetX, offsetY } = buildTransform(mapData.map_info, width, height);
+  const { scale, offsetX, offsetY } = buildTransform(mapData.map_info, width, height, pxPerMetre(urdf, true, mapData.map_info, width, height));
   const { origin_x, origin_y } = mapData.map_info;
   const worldX = typeof pose.x === "string" ? parseFloat(pose.x) : pose.x;
   const worldY = typeof pose.y === "string" ? parseFloat(pose.y) : pose.y;
@@ -70,7 +85,7 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
   const collisionActiveRef = useRef(collisionActive);
 
   const [view, setView] = useState({ zoom: 1, rotation: 0, panX: 0, panY: 0 });
-  const [followRobot, setFollowRobot] = useState(false);
+  const [followRobot, setFollowRobot] = useState(true);
   // Robot pose actually drawn: eased toward the 20 Hz /odom sample once per
   // frame (easePose) so a 60 fps canvas doesn't step the robot at 20 Hz. World
   // space -- zoom/pan/resize don't disturb it -- and shared by the robot marker
@@ -81,21 +96,23 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
   // Single source of truth for the toolbar's highlight.
   //
   // The button used to flip its own boolean alongside calling toggleFollow(),
-  // so anything that turned follow off in here -- resetView, a middle-drag pan --
-  // left the button still lit while the camera had stopped following. Report the
-  // real state instead of asking the caller to mirror it.
+  // so anything that changed follow in here -- resetView, a middle-drag pan --
+  // left the button showing the wrong state. Report the real state instead of
+  // asking the caller to mirror it.
   useEffect(() => {
     onFollowChange?.(followRobot);
   }, [followRobot, onFollowChange]);
+
+  const resetView = useCallback(() => {
+    setFollowRobot(true);
+    setView({ zoom: 1, rotation: 0, panX: 0, panY: 0 });
+  }, []);
 
   // /odom (20 Hz) and /joint_states write their refs and call this instead of
   // setting React state, so a moving robot never reconciles the view tree.
   useImperativeHandle(ref, () => ({
     markDirty: () => { needsRedrawRef.current = true; },
-    resetView: () => {
-      setFollowRobot(false);
-      setView({ zoom: 1, rotation: 0, panX: 0, panY: 0 });
-    },
+    resetView,
     // Zoom and rotate leave follow alone. The follow branch of draw() applies
     // view.zoom and view.rotation itself, so there is nothing to conflict with,
     // and the scroll wheel never cancelled follow -- so the toolbar buttons and
@@ -105,7 +122,7 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
       setView((v) => ({ ...v, zoom: Math.min(v.zoom * 1.25, 10) }));
     },
     zoomOut: () => {
-      setView((v) => ({ ...v, zoom: Math.max(v.zoom / 1.25, 0.1) }));
+      setView((v) => ({ ...v, zoom: Math.max(v.zoom / 1.25, 0.02) }));
     },
     rotateLeft: () => {
       setView((v) => ({ ...v, rotation: v.rotation - Math.PI / 12 }));
@@ -116,7 +133,7 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
     toggleFollow: () => {
       setFollowRobot((f) => !f);
     },
-  }), []);
+  }), [resetView]);
 
   const fpsCounterRef = useRef({ frames: 0, t0: 0 });
 
@@ -219,7 +236,7 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
     } else if (dragRef.current.isMiddle) {
       if (followRobot) {
         setFollowRobot(false);
-        const { panX, panY } = getFollowPan(renderPoseRef.current, mapData, width, height, view);
+        const { panX, panY } = getFollowPan(renderPoseRef.current, mapData, urdf, width, height, view);
         setView((v) => ({ ...v, panX, panY }));
       }
       const dx = e.clientX - dragRef.current.lastX;
@@ -235,11 +252,6 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
     setCursor("crosshair");
   };
 
-  const handleDoubleClick = () => {
-    setFollowRobot(false);
-    setView({ zoom: 1, rotation: 0, panX: 0, panY: 0 });
-  };
-
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -248,7 +260,7 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
       const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
       setView((v) => ({
         ...v,
-        zoom: Math.max(0.1, Math.min(v.zoom * zoomFactor, 10)),
+        zoom: Math.max(0.02, Math.min(v.zoom * zoomFactor, 10)),
       }));
     };
     canvas.addEventListener("wheel", handleWheel, { passive: false });
@@ -287,6 +299,7 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
       mapData.map_info,
       width,
       height,
+      pxPerMetre(urdf, pose && pose.x !== "-", mapData.map_info, width, height),
     );
     const { origin_x, origin_y, width: mw, height: mh } = mapData.map_info;
 
@@ -334,7 +347,7 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
     }
 
     ctx.strokeStyle = gridLine;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1 / view.zoom;
     for (let gx = Math.ceil(origin_x); gx <= origin_x + mw; gx++) {
       const { cx: x1, cy: y1 } = toCanvas(gx, origin_y);
       const { cx: x2, cy: y2 } = toCanvas(gx, origin_y + mh);
@@ -567,7 +580,7 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUpOrLeave}
         onMouseLeave={handleMouseUpOrLeave}
-        onDoubleClick={handleDoubleClick}
+        onDoubleClick={resetView}
         style={{
           borderRadius: "8px",
           display: "block",
@@ -2542,7 +2555,7 @@ export default function DashboardView() {
   const [appVersion, setAppVersion] = useState("0.0.0");
   const [updateInfo, setUpdateInfo] = useState(null);
   const [showStatusToast, setShowStatusToast] = useState(false);
-  const [isFollowingRobot, setIsFollowingRobot] = useState(false);
+  const [isFollowingRobot, setIsFollowingRobot] = useState(true);
   const toastTimerRef = useRef(null);
 
   const [notification, setNotification] = useState(null);
@@ -2982,32 +2995,10 @@ export default function DashboardView() {
     {
       id: 'reset-pose',
       label: 'Reset Robot Pose',
-      desc: 'Publish initialpose to reset robot to spawn location',
+      desc: 'Move the robot back to the spawn pose',
       shortcut: 'Alt+R',
       run: () => {
-        if (!rosObj) return;
-        const { spawnPose: curSpawn } = useAppStore.getState();
-        const sx = Number(curSpawn?.x) || 0;
-        const sy = Number(curSpawn?.y) || 0;
-        const syawDeg = Number(curSpawn?.yaw) || 0;
-        const syawRad = (syawDeg * Math.PI) / 180;
-        const qz = Math.sin(syawRad / 2);
-        const qw = Math.cos(syawRad / 2);
-        const initPoseTopic = new ROSLIB.Topic({
-          ros: rosObj,
-          name: '/initialpose',
-          messageType: 'geometry_msgs/msg/PoseWithCovarianceStamped',
-        });
-        initPoseTopic.publish({
-          header: { frame_id: 'map' },
-          pose: {
-            pose: {
-              position: { x: sx, y: sy, z: 0.0 },
-              orientation: { x: 0.0, y: 0.0, z: qz, w: qw },
-            },
-            covariance: new Array(36).fill(0),
-          },
-        });
+        resetRobotPose(rosObj);
       },
     },
     {
@@ -3181,32 +3172,7 @@ export default function DashboardView() {
                 )}
               </div>
               <button
-                onClick={() => {
-                  if (!rosObj) { console.warn('[ResetPose] no rosObj'); return; }
-                  const { spawnPose: curSpawn } = useAppStore.getState();
-                  const sx = Number(curSpawn?.x) || 0;
-                  const sy = Number(curSpawn?.y) || 0;
-                  const syawDeg = Number(curSpawn?.yaw) || 0;
-                  const syawRad = (syawDeg * Math.PI) / 180;
-                  const qz = Math.sin(syawRad / 2);
-                  const qw = Math.cos(syawRad / 2);
-
-                  const initPoseTopic = new ROSLIB.Topic({
-                    ros: rosObj,
-                    name: '/initialpose',
-                    messageType: 'geometry_msgs/msg/PoseWithCovarianceStamped',
-                  });
-                  initPoseTopic.publish({
-                    header: { frame_id: 'map' },
-                    pose: {
-                      pose: {
-                        position: { x: sx, y: sy, z: 0.0 },
-                        orientation: { x: 0.0, y: 0.0, z: qz, w: qw },
-                      },
-                      covariance: new Array(36).fill(0),
-                    },
-                  });
-                }}
+                onClick={() => resetRobotPose(rosObj)}
                 title="Reset robot to configured spawn pose"
                 style={{
                   display: 'flex', alignItems: 'center', gap: 6,
@@ -3236,7 +3202,7 @@ export default function DashboardView() {
               }}>
                 {/* Rotate Left */}
                 <button
-                  onClick={() => { worldMapRef.current?.rotateLeft(); setIsFollowingRobot(false); }}
+                  onClick={() => worldMapRef.current?.rotateLeft()}
                   title="Rotate Left 15° (or Left-click drag)"
                   style={{
                     width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -3254,7 +3220,7 @@ export default function DashboardView() {
 
                 {/* Rotate Right */}
                 <button
-                  onClick={() => { worldMapRef.current?.rotateRight(); setIsFollowingRobot(false); }}
+                  onClick={() => worldMapRef.current?.rotateRight()}
                   title="Rotate Right 15° (or Left-click drag)"
                   style={{
                     width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -3274,7 +3240,7 @@ export default function DashboardView() {
 
                 {/* Zoom In */}
                 <button
-                  onClick={() => { worldMapRef.current?.zoomIn(); setIsFollowingRobot(false); }}
+                  onClick={() => worldMapRef.current?.zoomIn()}
                   title="Zoom In (Scroll up)"
                   style={{
                     width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -3291,7 +3257,7 @@ export default function DashboardView() {
 
                 {/* Zoom Out */}
                 <button
-                  onClick={() => { worldMapRef.current?.zoomOut(); setIsFollowingRobot(false); }}
+                  onClick={() => worldMapRef.current?.zoomOut()}
                   title="Zoom Out (Scroll down)"
                   style={{
                     width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -3310,8 +3276,8 @@ export default function DashboardView() {
 
                 {/* Reset View -> Center */}
                 <button
-                  onClick={() => { worldMapRef.current?.resetView(); setIsFollowingRobot(false); }}
-                  title="Center Camera: 100% Zoom & Default Position (Double-click canvas)"
+                  onClick={() => worldMapRef.current?.resetView()}
+                  title="Center on the robot and follow it (Double-click canvas)"
                   style={{
                     padding: '4px 8px', display: 'flex', alignItems: 'center', gap: 4,
                     borderRadius: 'var(--r-md)', border: 'none', background: 'transparent',

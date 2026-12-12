@@ -1,7 +1,7 @@
 import rclpy
 from rclpy.node import Node
 from rclpy.executors import ExternalShutdownException
-from geometry_msgs.msg import Twist, TransformStamped, PoseWithCovarianceStamped
+from geometry_msgs.msg import Twist, TransformStamped
 from sensor_msgs.msg import LaserScan, Imu, JointState, Image
 from std_msgs.msg import String, Bool, Float64, Empty
 from std_srvs.srv import Trigger
@@ -744,7 +744,8 @@ class AmrSimulator(Node):
         self.reset_pose_srv = self.create_service(Trigger, '/reset_pose', self.reset_pose_callback)
         self.reset_pose_sub = self.create_subscription(Empty, '/reset_pose', self.reset_pose_topic_callback, 10)
         self.camera_shutter_sub = self.create_subscription(Empty, '/camera/shutter', self.camera_shutter_callback, 10)
-        self.initial_pose_sub = self.create_subscription(PoseWithCovarianceStamped, '/initialpose', self.initial_pose_topic_callback, 10)
+        # No /initialpose here: on a real robot it only tells the localization where the
+        # robot is. To move the sim robot, set `initial_pose` and call /reset_pose.
         self.effect_timer = None
 
         self.timer = self.create_timer(0.05, self.timer_callback)
@@ -755,6 +756,10 @@ class AmrSimulator(Node):
                 self._watchdog_enabled = bool(p.value)
             elif p.name == 'watchdog_timeout':
                 self._watchdog_timeout = float(p.value)
+            elif p.name == 'initial_pose':  # where the next /reset_pose puts the robot
+                if len(p.value) != 3:
+                    return SetParametersResult(successful=False, reason='initial_pose is [x, y, yaw]')
+                self._initial_pose = tuple(float(v) for v in p.value)
             elif p.name == 'creep_on_turn_mps':
                 self.creep_on_turn_mps = float(p.value)
                 # Auto-toggle no_creep_mode based on creep value so joystick L3 button works perfectly
@@ -774,10 +779,8 @@ class AmrSimulator(Node):
         response.message = "Effect triggered"
         return response
 
-    def _reset_robot_state(self, x=None, y=None, theta=None):
-        target_x = self._initial_pose[0] if x is None else float(x)
-        target_y = self._initial_pose[1] if y is None else float(y)
-        target_theta = self._initial_pose[2] if theta is None else float(theta)
+    def _reset_robot_state(self):
+        target_x, target_y, target_theta = self._initial_pose
 
         self.pose = {'x': target_x, 'y': target_y, 'theta': target_theta, 'vx': 0.0, 'vy': 0.0, 'w': 0.0}
         self.cmd_vel = {'vx': 0.0, 'vy': 0.0, 'w': 0.0}
@@ -826,14 +829,6 @@ class AmrSimulator(Node):
     def camera_shutter_callback(self, msg):
         self.get_logger().info("Camera shutter received on /camera/shutter -> publishing /camera/image_raw")
         self.publish_camera()
-
-    def initial_pose_topic_callback(self, msg):
-        px = msg.pose.pose.position.x
-        py = msg.pose.pose.position.y
-        qz = msg.pose.pose.orientation.z
-        qw = msg.pose.pose.orientation.w
-        yaw = 2.0 * math.atan2(qz, qw)
-        self._reset_robot_state(x=px, y=py, theta=yaw)
 
     def effect_timer_callback(self):
         msg = Bool()

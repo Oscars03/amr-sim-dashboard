@@ -83,8 +83,13 @@ export function parseURDF(xmlString) {
           const size = box.getAttribute("size")?.split(" ").map(Number) ?? [
             0.1, 0.1, 0.1,
           ];
+          // More boxes on the same link are details drawn on top of the first
+          // (tango's lid and lines), which then needs no default bar and arrow.
+          const base = shapes.find((s) => s.link === linkName && s.type === "box");
+          if (base) base.hasDetails = true;
           shapes.push({
             link: linkName,
+            detail: Boolean(base),
             type: "box",
             w: size[0],
             d: size[1],
@@ -171,18 +176,25 @@ export function parseURDF(xmlString) {
       }
     }
 
-    let maxR = 0.2;
-    shapes.forEach((s) => {
-      if (s.type === "box") maxR = Math.max(maxR, Math.abs(s.ox) + s.w / 2, Math.abs(s.oy) + s.d / 2);
-      else maxR = Math.max(maxR, Math.abs(s.ox) + s.radius, Math.abs(s.oy) + s.radius);
-    });
+    // Outline of the whole robot seen from above, wheels included, in the
+    // base_link frame. base_link is often not the middle (tango's is the front
+    // axle, rhino's the rear one), so the centre is kept too.
+    let outline = null;
+    if (shapes.length) {
+      const half = (s) => [(s.w ?? s.radius * 2) / 2, (s.d ?? s.radius * 2) / 2];
+      const x0 = Math.min(...shapes.map((s) => s.ox - half(s)[0]));
+      const x1 = Math.max(...shapes.map((s) => s.ox + half(s)[0]));
+      const y0 = Math.min(...shapes.map((s) => s.oy - half(s)[1]));
+      const y1 = Math.max(...shapes.map((s) => s.oy + half(s)[1]));
+      outline = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, front: x1, size: Math.max(x1 - x0, y1 - y0), r: Math.hypot(x1 - x0, y1 - y0) / 2 };
+    }
 
     const robotName = xml.querySelector("robot")?.getAttribute("name") || "";
 
-    return { shapes, maxR, config: extractedConfig, name: robotName };
+    return { shapes, outline, config: extractedConfig, name: robotName };
   } catch (err) {
     console.error("URDF parse error:", err);
-    return { shapes: [], maxR: 0.2, config: null, name: "" };
+    return { shapes: [], outline: null, config: null, name: "" };
   }
 }
 
@@ -210,7 +222,7 @@ export function drawRobot(
   collisionActive = false,
   steeringAngle = null
 ) {
-  const { shapes, maxR, config } = urdf ?? { shapes: [], maxR: 0.2, config: null };
+  const { shapes, outline, config } = urdf ?? { shapes: [], outline: null, config: null };
   const kinematicModel = config?.kinematicModel ?? "diff_drive";
 
   const lineColor = isDark ? "#000000" : "#ffffff";
@@ -224,7 +236,7 @@ export function drawRobot(
   // than nothing. /odom is streaming a real pose, and silently omitting the
   // robot reads as "the sim is dead" when it is only the model that is missing.
   if (shapes.length === 0) {
-    const r = Math.max(6, maxR * scale);
+    const r = 0.2 * scale;
     ctx.strokeStyle = lineColor;
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 3]);
@@ -240,7 +252,7 @@ export function drawRobot(
     return;
   }
     // 5. DROP SHADOW: Cached radial gradient black fading to transparent underneath
-    const shadowR = maxR * scale * 1.25;
+    const shadowR = outline.r * scale * 1.15;
     const shadowCacheKey = `${shadowR.toFixed(1)}`;
     if (urdf._shadowCacheKey !== shadowCacheKey) {
       urdf._shadowCacheKey = shadowCacheKey;
@@ -249,10 +261,13 @@ export function drawRobot(
       shadowGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
       urdf._shadowGrad = shadowGrad;
     }
+    ctx.save();
+    ctx.translate(outline.cx * scale, -outline.cy * scale);
     ctx.fillStyle = urdf._shadowGrad;
     ctx.beginPath();
     ctx.arc(0, 0, shadowR, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 
     shapes.forEach((s) => {
       const sx = s.ox * scale;
@@ -423,30 +438,31 @@ export function drawRobot(
         ctx.fillStyle = s._cachedBodyGrad;
         ctx.fill(s._cachedBodyPath);
 
-        // Thin semi-transparent highlight bar
-        ctx.fillStyle = "rgba(69, 71, 76, 0.70)";
-        ctx.fill(s._cachedHighlightPath);
-
         // 1px stroke outline
-        ctx.strokeStyle = "#4a4d52";
-        ctx.lineWidth = 1;
-        ctx.stroke(s._cachedBodyPath);
+        if (!s.detail) {
+          ctx.strokeStyle = "#4a4d52";
+          ctx.lineWidth = 1;
+          ctx.stroke(s._cachedBodyPath);
+        }
 
-        // --- 4. DIRECTION INDICATOR ---
-        // Proportionate to chassis size so it never distorts on different map scales
-        const triTipX = hw * 0.85;
-        const triBaseX = hw * 0.35;
-        const triHalfW = Math.min(hd * 0.35, (triTipX - triBaseX) * 0.6);
-        ctx.fillStyle = "rgba(230, 241, 251, 0.70)";
-        ctx.beginPath();
-        ctx.moveTo(triTipX, 0);
-        ctx.lineTo(triBaseX, -triHalfW);
-        ctx.lineTo(triBaseX, triHalfW);
-        ctx.closePath();
-        ctx.fill();
+        if (!s.detail && !s.hasDetails) {
+          // Thin semi-transparent highlight bar
+          ctx.fillStyle = "rgba(69, 71, 76, 0.70)";
+          ctx.fill(s._cachedHighlightPath);
 
-
-
+          // --- 4. DIRECTION INDICATOR ---
+          // Proportionate to chassis size so it never distorts on different map scales
+          const triTipX = hw * 0.85;
+          const triBaseX = hw * 0.35;
+          const triHalfW = Math.min(hd * 0.35, (triTipX - triBaseX) * 0.6);
+          ctx.fillStyle = "rgba(230, 241, 251, 0.70)";
+          ctx.beginPath();
+          ctx.moveTo(triTipX, 0);
+          ctx.lineTo(triBaseX, -triHalfW);
+          ctx.lineTo(triBaseX, triHalfW);
+          ctx.closePath();
+          ctx.fill();
+        }
       } else if (s.type === "cylinder" || s.type === "sphere") {
         const pr = Math.max(1.5, (s.radius || 0.05) * scale);
         ctx.beginPath();
@@ -461,24 +477,25 @@ export function drawRobot(
 
 
   ctx.shadowBlur = 0;
-  const robotRadiusPx = Math.max(10, maxR * scale);
 
   if (collisionActive) {
     const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 120);
     ctx.beginPath();
-    ctx.arc(0, 0, robotRadiusPx + 5, 0, Math.PI * 2);
+    ctx.arc(outline.cx * scale, -outline.cy * scale, outline.r * scale + 5, 0, Math.PI * 2);
     ctx.strokeStyle = `rgba(239, 68, 68, ${0.5 + 0.4 * pulse})`;
     ctx.lineWidth = 3 + 2 * pulse;
     ctx.stroke();
   }
 
-  const gapPx = 8;
-  const arrowLenPx = 16;
-  const arrowStart = robotRadiusPx + gapPx;
+  // Heading arrow: same size on screen at any zoom.
+  const k = 1.5 / view.zoom;
+  const gapPx = 8 * k;
+  const arrowLenPx = 16 * k;
+  const arrowStart = outline.front * scale + gapPx;
   const arrowEnd = arrowStart + arrowLenPx;
 
   ctx.strokeStyle = lineColor;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2 * k;
   ctx.lineCap = "round";
   ctx.beginPath();
   ctx.moveTo(arrowStart, 0);
@@ -487,16 +504,16 @@ export function drawRobot(
 
   ctx.fillStyle = lineColor;
   ctx.beginPath();
-  ctx.moveTo(arrowEnd + 2, 0);
-  ctx.lineTo(arrowEnd - 5, -3.5);
-  ctx.lineTo(arrowEnd - 5, 3.5);
+  ctx.moveTo(arrowEnd + 2 * k, 0);
+  ctx.lineTo(arrowEnd - 5 * k, -3.5 * k);
+  ctx.lineTo(arrowEnd - 5 * k, 3.5 * k);
   ctx.closePath();
   ctx.fill();
 
   const now = Date.now();
   const gunLength = 16;
   const gunWidth = 4;
-  const hw = Math.max(10, maxR * scale);
+  const hw = outline.front * scale;
 
   if (effectActive) {
     const elapsed = effectStartTime ? now - effectStartTime : 0;
@@ -581,7 +598,7 @@ export function drawRobot(
         ctx.fillStyle = `rgba(255, 87, 34, ${blinkAlpha})`;
         ctx.font = "bold 16px Inter, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("Mission Complete!!", 0, -Math.max(20, maxR * scale) - 30 - (progress * 20));
+        ctx.fillText("Mission Complete!!", 0, -outline.r * scale - 30 - (progress * 20));
         ctx.rotate(-Math.PI / 2 - thetaRad);
       }
     }
@@ -667,14 +684,14 @@ export function normaliseMap(raw) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Pixels per metre at view.zoom === 1.
 //
-// The base scale used to be fit-to-world: Math.min(canvasW/mh, canvasH/mw)*0.9.
-// That made the same robot a different size in every world -- tiny on F4_2F
-// (32.8 x 64.2 m), mid-sized on Nav_01 (20 x 20 m), large on Square Room -- which
-// is misleading when the point of having several worlds is to compare behaviour
-// across them. A metre is now a metre everywhere and the user zooms.
-//
-// 25 is chosen so Nav_01, the most-used world, looks about as it did before.
-export const PX_PER_METRE = 25;
+// With a robot on the map: its longest side is 1/8 of the canvas, so every robot
+// starts out the same size on screen, and one robot keeps its size in every
+// world (the grid and the 1 m bar show the real scale). Without one (sim not
+// running, or still launching): the whole world fits.
+export function pxPerMetre(urdf, hasPose, mapInfo, canvasW, canvasH) {
+  if (hasPose) return Math.min(canvasW, canvasH) / 8 / (urdf?.outline?.size || 0.6);
+  return Math.min(canvasW / mapInfo.height, canvasH / mapInfo.width) * 0.95;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // easePose
@@ -708,7 +725,7 @@ export function easePose(prev, target, dtMs, tauMs = 60, snapDist = 1) {
   };
 }
 
-export function buildTransform(mapInfo, canvasW, canvasH, pxPerMetre = PX_PER_METRE) {
+export function buildTransform(mapInfo, canvasW, canvasH, scale) {
   const { origin_x, origin_y, width: mw, height: mh } = mapInfo;
 
   // room.json and office.json carry an empty map_info, so mw/mh are undefined.
@@ -718,7 +735,6 @@ export function buildTransform(mapInfo, canvasW, canvasH, pxPerMetre = PX_PER_ME
   const W = Number.isFinite(mw) ? mw : 20;
   const H = Number.isFinite(mh) ? mh : 20;
 
-  const scale = pxPerMetre;
   const offsetX = (canvasW - H * scale) / 2;
   const offsetY = (canvasH - W * scale) / 2;
 
