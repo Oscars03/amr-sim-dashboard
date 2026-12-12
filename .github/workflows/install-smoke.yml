@@ -1,5 +1,5 @@
 # Run install.sh on a bare Ubuntu container, the way a student's fresh VM
-# would, so the apt parts (ROS 2 repo, ros-base, rosbridge, libraries, Nav2)
+# would, so the apt parts (ROS 2 repo, ROS 2 Desktop, rosbridge, libraries, Nav2)
 # are tested on machines that have none of them. Then start the installed
 # app's map server and check the sim publishes /odom.
 name: Install script

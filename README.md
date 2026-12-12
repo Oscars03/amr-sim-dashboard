@@ -17,19 +17,19 @@ sudo apt install -y curl
 bash <(curl -fsSL https://raw.githubusercontent.com/Oscars03/amr-sim-dashboard/main/install.sh)
 ```
 
-The script first lists what the machine already has (✅) and what is missing (❌). Then it asks before installing each missing part, in this order:
+The script first lists what the machine already has (✅) and what is missing (❌). Then it asks only about the optional part (Nav2 and SLAM Toolbox) and installs every missing required part without asking, in this order:
 
 1. ROS 2 apt repository
-2. ROS 2: Humble on 22.04, Jazzy on 24.04, Lyrical on 26.04
+2. ROS 2 Desktop, which includes RViz: Humble on 22.04, Jazzy on 24.04, Lyrical on 26.04. If you already have ROS 2 Desktop, this step is skipped
 3. rosbridge and rosapi
 4. numpy
 5. libfuse2, which the AppImage needs to start
 6. Electron's libraries (only the missing ones)
-7. Nav2, SLAM Toolbox and RViz (optional, skipped if you just press Enter)
+7. Nav2 and SLAM Toolbox (optional: asked first, skipped if you just press Enter)
 8. The app, saved as `~/Applications/irish-amr-sim.AppImage`
 9. A menu entry
 
-It asks for your password only for the `apt` steps. You can run it again at any time, and `--check` only reports without installing anything.
+`sudo` asks for your password once, at the first `apt` step. You can run it again at any time, and `--check` only reports without installing anything.
 
 To update, do nothing: the app checks for a new version each time it opens. You can also click ⟳ (Check for updates) at the top right, then Update Now, then Restart now. No password is needed.
 
