@@ -28,7 +28,7 @@ function fail(msg) {
   console.error('\n   Fix:');
   console.error('     cd simamr_ws');
   console.error('     rm -rf build install log');
-  console.error('     env -u COLCON_PREFIX_PATH -u AMENT_PREFIX_PATH bash -c "source /opt/ros/jazzy/setup.bash && colcon build --merge-install"');
+  console.error('     env -u COLCON_PREFIX_PATH -u AMENT_PREFIX_PATH bash -c "source /opt/ros/jazzy/setup.bash && colcon build --merge-install --packages-select amr_2dsim"');
   console.error('     cd ..');
   console.error('\n   See RELEASE.md, "Cutting a release" step 2.\n');
   process.exit(1);
@@ -52,6 +52,13 @@ if (setupContent.includes('/home/')) {
 
 if (!fs.existsSync(LAUNCH_FILE)) {
   fail(`sim_bringup.launch.py not found in the built workspace: ${LAUNCH_FILE}`);
+}
+
+// The app ships the sim only; Nav2 and the explorer are separate work.
+for (const pkg of ['amr_navigation', 'amr_explorer']) {
+  if (fs.existsSync(path.join(WS_INSTALL, 'share', pkg))) {
+    fail(`${pkg} is in the built workspace, but the app ships only amr_2dsim.`);
+  }
 }
 
 const launchSrc = fs.readFileSync(LAUNCH_FILE, 'utf8');

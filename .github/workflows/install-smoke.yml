@@ -1,7 +1,8 @@
 # Run install.sh on a bare Ubuntu container, the way a student's fresh VM
-# would, so the apt parts (ROS 2 repo, ROS 2 Desktop, rosbridge, libraries, Nav2)
+# would, so the apt parts (ROS 2 repo, ROS 2 Desktop, rosbridge, libraries)
 # are tested on machines that have none of them. Then start the installed
-# app's map server and check the sim publishes /odom.
+# app's map server and check the sim publishes /odom. The second job opens the
+# app's window as an ordinary user, which a root container cannot test.
 name: Install script
 
 on:
@@ -27,6 +28,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: wget, which Ubuntu Desktop has and this image does not
+        run: apt-get update && apt-get install -y wget ca-certificates
+
       - name: Fresh install, every part (--yes)
         run: bash install.sh --yes
 
@@ -36,6 +40,7 @@ jobs:
       - name: The installed app starts a sim that publishes /odom
         run: |
           set -eo pipefail
+          apt-get install -y curl
           cd "$(mktemp -d)"
           "$HOME/Applications/irish-amr-sim.AppImage" --appimage-extract >/dev/null
           source /opt/ros/*/setup.bash
@@ -54,3 +59,35 @@ jobs:
             tail -40 map-server.log; exit 1
           fi
           curl -fs -X POST localhost:3001/stop || true
+
+  window:
+    name: app window / ubuntu ${{ matrix.ubuntu }}
+    runs-on: ubuntu-${{ matrix.ubuntu }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ['22.04', '24.04']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restrict user namespaces like Ubuntu Desktop 24.04 does
+        if: matrix.ubuntu == '24.04'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+
+      - name: Install as an ordinary user
+        run: bash install.sh
+
+      - name: The app opens its window and starts its server
+        run: |
+          sudo apt-get install -y xvfb x11-utils
+          Xvfb :99 -screen 0 1440x900x24 &
+          sleep 2
+          export DISPLAY=:99
+          "$HOME/Applications/irish-amr-sim.AppImage" > app.log 2>&1 &
+          for _ in $(seq 60); do
+            if xwininfo -root -tree | grep 'IRiSH AMR Simulator' &&
+               curl -fs localhost:3001/health; then ok=1; break; fi
+            sleep 1
+          done
+          cat app.log
+          [ "$ok" = 1 ]
