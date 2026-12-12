@@ -3,10 +3,11 @@
 #
 #   bash <(curl -fsSL https://raw.githubusercontent.com/Oscars03/amr-sim-dashboard/main/install.sh)
 #
-# Checks every part first and prints the list, then asks about each missing
-# part one at a time, in order, and installs only what you say yes to.
+# Checks every part first and prints the list. Then it asks only about the
+# optional parts that are missing, and installs every missing required part
+# without asking (sudo asks for your password once, at the first apt step).
 #   --check   report only, install nothing
-#   --yes     answer yes to every question, optional parts included (CI)
+#   --yes     install the optional parts too, without asking (CI)
 set -uo pipefail
 
 REPO=Oscars03/amr-sim-dashboard
@@ -23,13 +24,13 @@ for a in "$@"; do
     --check) MODE=check ;;
     --yes|-y) MODE=yes ;;
     -h|--help) echo "usage: install.sh [--check | --yes]"; exit 0 ;;
-    *) echo "ไม่รู้จัก option: $a (ใช้ --check หรือ --yes)" >&2; exit 2 ;;
+    *) echo "Unknown option: $a (use --check or --yes)" >&2; exit 2 ;;
   esac
 done
 
 if [ "$(id -u)" -eq 0 ]; then
   if [ -n "${SUDO_USER:-}" ]; then
-    echo "อย่ารันด้วย sudo: แอปต้องลงใน home ของคุณ สคริปต์จะขอรหัสผ่านเองตอนที่ต้องใช้" >&2
+    echo "Don't run this with sudo: the app goes in your home folder. The script asks for your password when it needs it." >&2
     exit 1
   fi
   SUDO=()
@@ -43,7 +44,7 @@ CODENAME=${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}
 case $(uname -m) in
   x86_64) ARCH=x86_64 ;;
   aarch64) ARCH=arm64 ;;
-  *) echo "ไม่รองรับ CPU $(uname -m) (รองรับ x86_64 และ aarch64)" >&2; exit 1 ;;
+  *) echo "Unsupported CPU $(uname -m) (supported: x86_64 and aarch64)" >&2; exit 1 ;;
 esac
 
 # Same order map-server.cjs uses to pick a distro, then the one apt offers here.
@@ -95,8 +96,8 @@ check_ros_repo() {
 }
 install_ros_repo() {
   if [ -z "$DISTRO" ]; then
-    echo "    Ubuntu ${VERSION_ID:-?} ($CODENAME): สคริปต์ลง ROS 2 ให้ได้แค่บน 22.04 (Humble), 24.04 (Jazzy) และ 26.04 (Lyrical)"
-    echo "    ลง ROS 2 เองตาม https://docs.ros.org แล้วรันสคริปต์นี้อีกรอบ"
+    echo "    Ubuntu ${VERSION_ID:-?} ($CODENAME): this script installs ROS 2 only on 22.04 (Humble), 24.04 (Jazzy) and 26.04 (Lyrical)"
+    echo "    Install ROS 2 yourself from https://docs.ros.org, then run this script again"
     return 1
   fi
   local v deb
@@ -104,7 +105,7 @@ install_ros_repo() {
   run "${SUDO[@]}" add-apt-repository -y universe || return 1
   # The steps in docs.ros.org's "Enable required repositories" for Humble and Jazzy.
   v=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/ros-infrastructure/ros-apt-source/releases/latest | awk -F/ '{print $NF}')
-  [ -n "$v" ] || { echo "    หาเวอร์ชันของ ros-apt-source ไม่เจอ (ต่อเน็ตได้ไหม?)"; return 1; }
+  [ -n "$v" ] || { echo "    Could not find the ros-apt-source version (are you online?)"; return 1; }
   deb=$(mktemp --suffix=.deb)
   run curl -fL -o "$deb" "https://github.com/ros-infrastructure/ros-apt-source/releases/download/$v/ros2-apt-source_$v.${CODENAME}_all.deb" &&
   run "${SUDO[@]}" dpkg -i "$deb"
@@ -122,7 +123,7 @@ check_ros_core() { [ -n "$DISTRO" ] && [ -f "/opt/ros/$DISTRO/setup.bash" ]; }
 # Desktop, not ros-base: it brings RViz, rqt and the demos, which is what most
 # people running this already have. A machine with only ros-base fails the
 # check (no rviz2), and the install adds the desktop parts on top of it.
-label_ros_desktop="ROS 2 ${DISTRO:-?} Desktop (มี RViz และ rqt มาด้วย)"
+label_ros_desktop="ROS 2 ${DISTRO:-?} Desktop (includes RViz and rqt)"
 needs_ros_desktop=ros_repo
 check_ros_desktop() { check_ros_core && ros_share rviz2; }
 install_ros_desktop() {
@@ -131,25 +132,25 @@ install_ros_desktop() {
   apt_install "ros-$DISTRO-desktop"
 }
 
-label_rosbridge="rosbridge + rosapi (ที่ dashboard ใช้คุยกับ ROS)"
+label_rosbridge="rosbridge + rosapi (how the dashboard talks to ROS)"
 needs_rosbridge=ros_core
 check_rosbridge() { ros_share rosbridge_server && ros_share rosapi; }
 install_rosbridge() { apt_install "ros-$DISTRO-rosbridge-suite"; }
 
-label_numpy="python3-numpy (sim node ใช้)"
+label_numpy="python3-numpy (used by the sim node)"
 check_numpy() { python3 -c 'import numpy' 2>/dev/null; }
 install_numpy() { apt_install python3-numpy; }
 
-label_fuse="libfuse2 (AppImage ต้องใช้เปิดตัวเอง)"
+label_fuse="libfuse2 (the AppImage needs it to start)"
 check_fuse() { [ -z "$(missing_pkgs "$FUSE_LIB")" ]; }
 install_fuse() { apt_install "${FUSE_LIB#*:}"; }
 
-label_libs="ไลบรารีของ Electron (เสียง, GTK, GBM ...)"
+label_libs="Electron libraries (audio, GTK, GBM ...)"
 check_libs() { [ -z "$(missing_pkgs $APP_LIBS)" ]; }
 # shellcheck disable=SC2046
 install_libs() { apt_install $(missing_pkgs $APP_LIBS); }
 
-label_nav2="Nav2 + SLAM Toolbox (เสริม: สำหรับงาน Nav2/SLAM)"
+label_nav2="Nav2 + SLAM Toolbox (for Nav2 and SLAM work)"
 needs_nav2=ros_core
 optional_nav2=1
 check_nav2() { ros_share nav2_bringup && ros_share nav2_mppi_controller && ros_share slam_toolbox && ros_share rviz2; }
@@ -157,7 +158,7 @@ install_nav2() {
   apt_install "ros-$DISTRO-navigation2" "ros-$DISTRO-nav2-bringup" "ros-$DISTRO-slam-toolbox" "ros-$DISTRO-rviz2"
 }
 
-label_app="ตัวแอป AppImage ล่าสุด -> $APP"
+label_app="The latest app AppImage -> $APP"
 check_app() { [ -x "$APP" ]; }
 install_app() {
   local tag ver tmp
@@ -166,16 +167,16 @@ install_app() {
   # whole class downloads from one IP.
   tag=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" | awk -F/ '{print $NF}')
   ver=${tag#v}
-  [ -n "$ver" ] && [ "$ver" != latest ] || { echo "    หาเวอร์ชันล่าสุดไม่เจอ (ต่อเน็ตได้ไหม?)"; return 1; }
+  [ -n "$ver" ] && [ "$ver" != latest ] || { echo "    Could not find the latest version (are you online?)"; return 1; }
   mkdir -p "$APP_DIR" || return 1
   tmp="$APP.part"
   run curl -fL --progress-bar -o "$tmp" \
     "https://github.com/$REPO/releases/download/$tag/irish-amr-sim_${ver}_jazzy_${ARCH}.AppImage" &&
   chmod +x "$tmp" && mv -f "$tmp" "$APP" || { rm -f "$tmp"; return 1; }
-  echo "    ได้ v$ver"
+  echo "    Got v$ver"
 }
 
-label_menu="ไอคอนในเมนูแอป"
+label_menu="App menu entry"
 needs_menu=app
 check_menu() { [ -f "$DESKTOP" ] && grep -qF "$APP" "$DESKTOP"; }
 install_menu() {
@@ -209,15 +210,15 @@ is_ok() { "check_$1"; }
 
 # ── 1. Check everything first ────────────────────────────────────────────────
 echo "IRiSH AMR Simulator installer"
-echo "  Ubuntu ${VERSION_ID:-?} ($CODENAME) · $ARCH · ROS 2 ${DISTRO:-ยังไม่มี และสคริปต์ลงให้บน Ubuntu รุ่นนี้ไม่ได้}"
+echo "  Ubuntu ${VERSION_ID:-?} ($CODENAME) · $ARCH · ROS 2 ${DISTRO:-not installed, and this script cannot install it on this Ubuntu release}"
 echo
-echo "เช็คความพร้อม:"
+echo "Checking what this machine has:"
 MISSING=()
 for p in "${PARTS[@]}"; do
   if is_ok "$p"; then
     printf '  ✅ %s\n' "$(var label "$p")"
   else
-    tag=""; [ -n "$(var optional "$p")" ] && tag=" (เสริม)"
+    tag=""; [ -n "$(var optional "$p")" ] && tag=" (optional)"
     printf '  ❌ %s%s\n' "$(var label "$p")" "$tag"
     MISSING+=("$p")
   fi
@@ -225,49 +226,52 @@ done
 echo
 
 if [ ${#MISSING[@]} -eq 0 ]; then
-  echo "ครบแล้ว เปิดแอปจากเมนู (IRiSH AMR Simulator) หรือรัน: $APP"
+  echo "Everything is installed. Open IRiSH AMR Simulator from the app menu, or run: $APP"
   exit 0
 fi
 if [ "$MODE" = check ]; then
   for p in "${MISSING[@]}"; do [ -z "$(var optional "$p")" ] && exit 1; done
   exit 0
 fi
-if [ "$MODE" = ask ] && ! { : </dev/tty; } 2>/dev/null; then
-  echo "ไม่มี terminal ให้ถาม: รันในหน้าต่าง terminal หรือใช้ --yes" >&2
-  exit 1
-fi
-
-# ── 2. Install the missing parts, one question each, in order ───────────────
-ask() {  # $1 question, $2 default y|n
+# ── 2. Ask about the optional parts only, all up front ──────────────────────
+# Asked before anything installs, so the rest runs to the end on its own.
+# With no terminal to ask on (e.g. piped into bash), optional parts are skipped.
+ask() {  # $1 question; default No
   [ "$MODE" = yes ] && return 0
-  local hint ans
-  if [ "$2" = y ]; then hint="[Y/n]"; else hint="[y/N]"; fi
-  read -r -p "$1 $hint " ans </dev/tty || return 1
-  ans=${ans:-$2}
+  local ans
+  read -r -p "$1 [y/N] " ans 2>/dev/null </dev/tty || return 1
   [[ $ans =~ ^[Yy] ]]
 }
 
+declare -A WANT=()
+for p in "${MISSING[@]}"; do
+  [ -n "$(var optional "$p")" ] || continue
+  if ask "Install $(var label "$p")?"; then WANT[$p]=1; fi
+done
+[ "$MODE" = ask ] && echo
+
+# ── 3. Install the missing parts, in order, without asking ──────────────────
 for p in "${MISSING[@]}"; do
   label=$(var label "$p")
+  if [ -n "$(var optional "$p")" ] && [ -z "${WANT[$p]:-}" ]; then
+    continue
+  fi
   need=$(var needs "$p")
   if [ -n "$need" ] && ! is_ok "$need"; then
-    echo "⏭  ข้าม $label: ต้องมี $(var label "$need") ก่อน"
+    echo "⏭  Skipping $label: needs $(var label "$need") first"
     continue
   fi
-  default=y; [ -n "$(var optional "$p")" ] && default=n
-  if ! ask "ติดตั้ง $label ไหม?" "$default"; then
-    continue
-  fi
+  echo "▶ Installing $label"
   if "install_$p" && is_ok "$p"; then
     echo "  ✅ $label"
   else
-    echo "  ❌ ลง $label ไม่สำเร็จ (ดูข้อความด้านบน แล้วรันสคริปต์นี้อีกรอบได้)"
+    echo "  ❌ $label failed (see the messages above; you can run this script again)"
   fi
   echo
 done
 
-# ── 3. Summary ───────────────────────────────────────────────────────────────
-echo "สรุป:"
+# ── 4. Summary ───────────────────────────────────────────────────────────────
+echo "Summary:"
 rc=0
 for p in "${PARTS[@]}"; do
   if is_ok "$p"; then
@@ -279,9 +283,9 @@ for p in "${PARTS[@]}"; do
 done
 echo
 if [ $rc -eq 0 ]; then
-  echo "พร้อมใช้: เปิด IRiSH AMR Simulator จากเมนู หรือรัน $APP"
-  echo "แอปเช็คและลงอัปเดตเองได้จากในแอป (ไม่ต้องรันสคริปต์นี้ซ้ำ)"
+  echo "Ready: open IRiSH AMR Simulator from the app menu, or run $APP"
+  echo "The app checks for and installs updates by itself (no need to run this script again)"
 else
-  echo "ยังขาดบางข้อ แก้ตามข้อความด้านบนแล้วรันสคริปต์นี้อีกรอบ จะถามเฉพาะข้อที่ยังขาด"
+  echo "Some parts are still missing. Fix what the messages above say, then run this script again: it only installs what is missing."
 fi
 exit $rc
