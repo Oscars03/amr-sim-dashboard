@@ -10,9 +10,10 @@ A 2D simulator for mobile robots on ROS 2, with a desktop dashboard that starts 
 
 You need Ubuntu 22.04, 24.04 or 26.04 on x86_64 or arm64. On Windows or macOS, install Ubuntu in a VM (VirtualBox, VMware, UTM) with at least 4 GB RAM, 2 CPUs and 3D acceleration on.
 
-Open a terminal and run, without `sudo`:
+Open a terminal and run these two lines. Only the first needs `sudo`; run the script itself without it:
 
 ```bash
+sudo apt install -y curl
 bash <(curl -fsSL https://raw.githubusercontent.com/Oscars03/amr-sim-dashboard/main/install.sh)
 ```
 
