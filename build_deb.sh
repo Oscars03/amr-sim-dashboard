@@ -148,6 +148,7 @@ Exec=/opt/$APP_NAME/dashboard/$APP_NAME --no-sandbox
 Icon=$APP_NAME
 Terminal=false
 Type=Application
+StartupWMClass=irish-amr-sim
 Categories=Utility;
 DESKTOP_EOF
 

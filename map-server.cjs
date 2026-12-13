@@ -1161,6 +1161,7 @@ const server = app.listen(PORT, () => {
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
     console.error(`❌ Port ${PORT} is already in use by another process.`);
+    process.exit(98); // EADDRINUSE: electron/main.js tells the user
   } else {
     console.error('❌ Map server listen error:', err);
   }

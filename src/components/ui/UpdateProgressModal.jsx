@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import './UpdateProgressModal.css';
-import iconCircleTransparent from '/icon_circle_transparent.png?url';
+import logo from '../../assets/logo.svg';
 
 import precomputedPoints from '../../assets/logoPoints.json';
 
@@ -15,7 +15,7 @@ function LidarMap({ percent }) {
     exploredCanvasRef.current.height = 270;
 
     const img = new Image();
-    img.src = iconCircleTransparent;
+    img.src = logo;
     img.onload = () => {
       logoImgRef.current = img;
     };
@@ -89,7 +89,7 @@ function LidarMap({ percent }) {
         ctx.drawImage(exploredCanvasRef.current, 0, 0);
         // 2. Composite source-in to clip logo to mask
         ctx.globalCompositeOperation = 'source-in';
-        ctx.drawImage(logoImgRef.current, 0, 0, 270, 270);
+        ctx.drawImage(logoImgRef.current, 40, 40, 190, 190);
         ctx.globalCompositeOperation = 'source-over';
         ctx.restore();
       }
@@ -317,7 +317,7 @@ export default function UpdateProgressModal({ updateInfo, appVersion, onClose })
           </button>
         )}
 
-        <h2 className="upm-title">Updating firmware</h2>
+        <h2 className="upm-title">Updating the app</h2>
         <p className="upm-subtitle">
           {appVersion} &rarr; {updateInfo.version || 'New Version'}
         </p>

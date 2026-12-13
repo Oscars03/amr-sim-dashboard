@@ -271,7 +271,7 @@ Icon=$ICON
 Terminal=false
 Type=Application
 Categories=Education;Science;
-StartupWMClass=IRiSH AMR Simulator
+StartupWMClass=irish-amr-sim
 EOF
   update-desktop-database "$(dirname "$DESKTOP")" 2>/dev/null || true  # not on every system
 }

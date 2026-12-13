@@ -460,7 +460,7 @@ export default function CreateWorldView() {
       const { w, h } = state.canvasSize;
       
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = state.isDark ? "#1e1e24" : "#f5f5f5";
+      ctx.fillStyle = state.isDark ? "#0E1318" : "#E8EBF0"; // --c-canvas
       ctx.fillRect(0, 0, w, h);
 
       // Grid (1m = 1 unit)
@@ -609,11 +609,7 @@ export default function CreateWorldView() {
       if (!res.ok || result.ok === false)
         throw new Error(result.message || `map server returned ${res.status}`);
 
-      const toast = document.createElement("div");
-      toast.style.cssText = "position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#4caf50;color:white;padding:12px 24px;border-radius:8px;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,0.3);font-weight:bold;";
-      toast.textContent = `✅ Saved ${finalName}`;
-      document.body.appendChild(toast);
-      setTimeout(() => toast.remove(), 3000);
+      useAppStore.getState().showNotice('success', `Saved ${finalName}`);
 
       if (launchAfter) {
          // Launch whatever robot the dashboard has active, not a hardcoded
@@ -654,16 +650,6 @@ export default function CreateWorldView() {
   return (
     <div className="view-wrap">
       <div className={`toolbar ${compact ? 'compact' : ''}`}>
-        {/* Navigation */}
-        <button onClick={() => navigate('/')} className="btn btn-back" title="Main Page">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-          <span className="btn-label">Main Page</span>
-        </button>
-
-        <div className="toolbar-divider" />
-
         {/* Undo / Redo */}
         <button onClick={handleUndo} disabled={historyIndex === 0} className="btn btn-icon-only" title="Undo">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -746,13 +732,13 @@ export default function CreateWorldView() {
           style={{ cursor }}
         />
         {/* Floating Save Controls — top-left */}
-        <div style={{ position: 'absolute', top: '16px', left: '16px', background: isDark ? 'rgba(20,20,30,0.85)' : 'rgba(255,255,255,0.85)', padding: '10px 14px', borderRadius: '12px', border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`, display: 'flex', alignItems: 'center', gap: '8px', backdropFilter: 'blur(10px)', boxShadow: '0 8px 32px rgba(0,0,0,0.15)', pointerEvents: 'auto' }}>
-          <span style={{ fontSize: '13px', fontWeight: 'bold', color: isDark ? '#fff' : '#000' }}>World:</span>
+        <div style={{ position: 'absolute', top: '16px', left: '16px', background: 'var(--c-panel)', padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--c-border-2)', display: 'flex', alignItems: 'center', gap: '8px', backdropFilter: 'blur(10px)', boxShadow: '0 8px 32px rgba(0,0,0,0.15)', pointerEvents: 'auto' }}>
+          <span style={{ fontSize: '13px', fontWeight: 'bold', color: 'var(--c-text-1)' }}>World:</span>
           <input
             value={mapName}
             onChange={(e) => setMapName(e.target.value)}
             placeholder="custom_world"
-            style={{ width: '120px', padding: '6px 10px', borderRadius: '6px', border: `1px solid ${isDark ? '#333' : '#ccc'}`, background: isDark ? '#0b0b14' : '#fff', color: isDark ? '#fff' : '#000', outline: 'none', fontSize: '13px', fontWeight: 'bold' }}
+            style={{ width: '120px', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--c-border-2)', background: 'var(--c-panel-2)', color: 'var(--c-text-1)', outline: 'none', fontSize: '13px', fontWeight: 'bold' }}
           />
           <button onClick={() => setShowImport(true)} className="btn" style={{ width: 'auto', padding: '0 10px', height: '32px' }} title="Import ROS Map (.pgm + .yaml)">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">

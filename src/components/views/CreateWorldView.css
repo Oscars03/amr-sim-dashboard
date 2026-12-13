@@ -118,20 +118,6 @@
   pointer-events: none;
 }
 
-/* ── Back to Dashboard ────────────────────────────────────────────────── */
-.btn-back {
-  background: rgba(25, 118, 210, 0.12);
-  border-color: rgba(25, 118, 210, 0.4);
-  color: #5ba4f5;
-  font-weight: 700;
-}
-
-.btn-back:hover {
-  background: rgba(25, 118, 210, 0.22);
-  border-color: #5ba4f5;
-  color: #90caf9;
-}
-
 /* ── Tool buttons ─────────────────────────────────────────────────────── */
 .tool-btn.active {
   background: var(--accent-blue, #1976d2);

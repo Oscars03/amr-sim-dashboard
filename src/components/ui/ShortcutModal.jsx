@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import irishDark from '/irish-wbg.png?url';
+import irishLight from '/imagermbg.png?url';
 
 export default function ShortcutModal({ isOpen, onClose, isDark }) {
   const dialogRef = useRef(null);
@@ -25,7 +27,7 @@ export default function ShortcutModal({ isOpen, onClose, isDark }) {
         { keys: ['U', 'O'], desc: 'Forward-left / Forward-right' },
         { keys: ['M', '.'], desc: 'Reverse-left / Reverse-right' },
         { keys: ['K'], desc: 'Emergency stop (brake)' },
-        { keys: ['Shift'], desc: 'Hold for Holonomic (omni) mode' },
+        { keys: ['Shift'], desc: 'Hold to slide sideways (mecanum and omni robots)' },
       ],
     },
     {
@@ -33,6 +35,7 @@ export default function ShortcutModal({ isOpen, onClose, isDark }) {
       items: [
         { keys: ['W', 'X'], desc: 'Increase / Decrease linear speed' },
         { keys: ['E', 'C'], desc: 'Increase / Decrease turn speed' },
+        { keys: ['Q', 'Z'], desc: 'Increase / Decrease both' },
       ],
     },
     {
@@ -174,6 +177,11 @@ export default function ShortcutModal({ isOpen, onClose, isDark }) {
               </div>
             </div>
           ))}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', fontSize: '12px', color: 'var(--c-text-3)' }}>
+          Developed at
+          <img src={isDark ? irishDark : irishLight} alt="IRiSH, Intelligent Robot and Industrial System Hub" style={{ height: 56 }} />
         </div>
       </div>
     </div>

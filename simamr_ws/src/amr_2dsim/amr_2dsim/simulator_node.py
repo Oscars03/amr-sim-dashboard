@@ -22,6 +22,8 @@ from amr_2dsim.actuators import (slew_steering, steering_backlash, drive_respons
 _DEFAULTS = {
     'kinematic_model': 'diff_drive',
     'wheel_base': 0.5,
+    'axle_track': None,        # m, left to right; None = wheel_base (older robot files)
+    'omni_wheel_count': 3,
     'robot_radius': 0.35,
     'laser_range_max': 30.0,   # m; RPLIDAR S2E, used when the URDF sets none
     'laser_num_rays': None,    # None = the node parameter (S2E 3240)
@@ -212,12 +214,14 @@ def parse_sim_config(urdf_path: str) -> dict:
         if gt is not None and (gt.text or '').strip():
             cfg['geometry_type'] = gt.text.strip()
         # numeric fields — each isolated so one bad value doesn't block others
-        for field in ('wheel_base', 'robot_radius', 'laser_range_max', 'ticks_per_meter',
+        for field in ('wheel_base', 'axle_track', 'robot_radius', 'laser_range_max', 'ticks_per_meter',
                       'creep_on_turn_mps', 'presteer_ms', 'max_linear_accel', 'max_angular_accel',
                       'laser_noise_stddev', 'steering_latency') + DRIVE_RESPONSE_KEYS:
             cfg[field] = _get_float(sim_cfg, field, cfg[field])
         
         _parse_fidelity(sim_cfg, cfg)
+
+        cfg['omni_wheel_count'] = int(_get_float(sim_cfg, 'omni_wheel_count', cfg['omni_wheel_count']))
 
         # Per-robot lidar spec. Absent or <= 0 keeps the node parameter.
         rays = _get_float(sim_cfg, 'laser_num_rays', 0.0)
@@ -285,6 +289,26 @@ def parse_sim_config(urdf_path: str) -> dict:
     except Exception as e:
         logging.warning(f"parse_sim_config: failed to read '{urdf_path}': {e}")
     return cfg
+
+
+def encoder_wheels(model, wheel_base, axle_track, omni_wheel_count):
+    """
+    Return one (a, b, c) per encoder wheel: it rolls at a * vx + b * vy + c * w.
+
+    +x is forward, +y left, +w counter-clockwise. The order is left, right (diff
+    drive, Ackermann); front-left, front-right, rear-left, rear-right (mecanum);
+    counter-clockwise from the front (omni).
+    """
+    track = axle_track or wheel_base
+    if model == 'ackermann':  # Rhino's rear axle is solid (firmware: setRPML = setRPMR)
+        return [(1.0, 0.0, 0.0)] * 2
+    if model == 'mecanum':  # rollers at 45 degrees
+        k = (wheel_base + track) / 2.0
+        return [(1.0, -1.0, -k), (1.0, 1.0, k), (1.0, 1.0, -k), (1.0, -1.0, k)]
+    if model == 'omni':  # the wheel angles Create Robot draws
+        angles = (45, 135, 225, 315) if omni_wheel_count == 4 else (0, 120, 240)
+        return [(-math.sin(a), math.cos(a), track / 2.0) for a in map(math.radians, angles)]
+    return [(1.0, 0.0, -track / 2.0), (1.0, 0.0, track / 2.0)]
 
 
 def parse_base_link_box(urdf_path: str):
@@ -425,6 +449,8 @@ class AmrSimulator(Node):
             cfg = parse_sim_config(urdf_file_path)
             self.kinematic_model = cfg['kinematic_model']
             self.wheel_base      = cfg['wheel_base']
+            self.axle_track      = cfg['axle_track']
+            self.omni_wheel_count = cfg['omni_wheel_count']
             self.robot_radius    = cfg['robot_radius']
             self.laser_range_max = cfg['laser_range_max']
             self._urdf_laser_num_rays = cfg['laser_num_rays']
@@ -510,6 +536,8 @@ class AmrSimulator(Node):
         else:
             self.kinematic_model = _DEFAULTS['kinematic_model']
             self.wheel_base      = _DEFAULTS['wheel_base']
+            self.axle_track      = _DEFAULTS['axle_track']
+            self.omni_wheel_count = _DEFAULTS['omni_wheel_count']
             self.robot_radius    = _DEFAULTS['robot_radius']
             self.laser_range_max = _DEFAULTS['laser_range_max']
             self._urdf_laser_num_rays = None
@@ -666,11 +694,10 @@ class AmrSimulator(Node):
         self.last_nonzero_dir = 0
         self.presteer_until = 0.0
 
-        # ----------------------------------------------------
-        # 1. เพิ่มตัวแปรสำหรับเก็บค่า Encoder สะสม (Cumulative Pulses)
-        # ----------------------------------------------------
-        self.total_pulse_left = 0.0
-        self.total_pulse_right = 0.0
+        # Running tick count of each encoder wheel, in encoder_wheels() order.
+        self.encoder_wheels = encoder_wheels(
+            self.kinematic_model, self.wheel_base, self.axle_track, self.omni_wheel_count)
+        self.wheel_pulses = [0.0] * len(self.encoder_wheels)
         # Resolved once. num_rays sets the array sizes below, so it cannot be a
         # live parameter without reallocating everything that depends on it.
         self.laser_num_rays = (self._urdf_laser_num_rays
@@ -738,6 +765,7 @@ class AmrSimulator(Node):
         self._camera_divisor = 2  # 10 Hz on 0.05s physics timer
         self._camera_tick = 0
 
+        self.effect_active = False
         self.effect_pub = self.create_publisher(Bool, '/effect_active', 10)
         self.collision_pub = self.create_publisher(Bool, '/collision', 10)
         self.actuate_srv = self.create_service(Trigger, '/actuate_effect', self.actuate_callback)
@@ -769,9 +797,7 @@ class AmrSimulator(Node):
 
     def actuate_callback(self, request, response):
         self.get_logger().info("Actuator effect triggered!")
-        msg = Bool()
-        msg.data = True
-        self.effect_pub.publish(msg)
+        self.effect_active = True  # /effect_active carries it, every tick
         if self.effect_timer is not None:
             self.effect_timer.cancel()
         self.effect_timer = self.create_timer(3.0, self.effect_timer_callback)
@@ -796,8 +822,7 @@ class AmrSimulator(Node):
         self.odom_vx = 0.0
         self.odom_vy = 0.0
         self.odom_w = 0.0
-        self.total_pulse_left = 0.0
-        self.total_pulse_right = 0.0
+        self.wheel_pulses = [0.0] * len(self.encoder_wheels)
         self.current_steering_angle = 0.0
         self.target_steering_angle = 0.0
         self.current_steering_rate = 0.0
@@ -810,10 +835,7 @@ class AmrSimulator(Node):
         self.last_nonzero_dir = 0
         self.presteer_until = 0.0
 
-        # Publish empty/initial states to clear old data
-        msg = String()
-        msg.data = "0.0,0.0"
-        self.encoder_pub.publish(msg)
+        self.publish_encoder()  # zeros, to clear old data
 
         self.get_logger().info(f"Robot state completely reset to pose: ({target_x:.3f}, {target_y:.3f}, {target_theta:.3f}).")
 
@@ -831,9 +853,7 @@ class AmrSimulator(Node):
         self.publish_camera()
 
     def effect_timer_callback(self):
-        msg = Bool()
-        msg.data = False
-        self.effect_pub.publish(msg)
+        self.effect_active = False
         if self.effect_timer:
             self.effect_timer.cancel()
             self.effect_timer = None
@@ -1112,30 +1132,10 @@ class AmrSimulator(Node):
         self.pose['theta'] = new_theta
         self._update_odometry(dt)
 
-        # ----------------------------------------------------
-        # Simulate Fake Encoder -- the wheels' motion, before any slip
-        # ----------------------------------------------------
-        if self.kinematic_model == 'ackermann':
-            # Real Rhino firmware uses a solid rear axle (setRPML = setRPMR)
-            v_right = self.wheel_vx
-            v_left = self.wheel_vx
-        else:
-            v_right = self.wheel_vx + (self.wheel_w * self.wheel_base / 2.0)
-            v_left = self.wheel_vx - (self.wheel_w * self.wheel_base / 2.0)
-        
-        # Calculate pulse increments
-        delta_pulse_right = v_right * dt * self.ticks_per_meter
-        delta_pulse_left = v_left * dt * self.ticks_per_meter
-        
-        # Accumulate pulses
-        self.total_pulse_right += delta_pulse_right
-        self.total_pulse_left += delta_pulse_left
-        
-        sim_v_right = delta_pulse_right / (self.ticks_per_meter * dt)
-        sim_v_left = delta_pulse_left / (self.ticks_per_meter * dt)
-        
-        wheel_v = (sim_v_right + sim_v_left) / 2.0
-        wheel_w = (sim_v_right - sim_v_left) / self.wheel_base
+        # Encoders count each wheel's own rolling, before any slip.
+        ticks = [(a * self.wheel_vx + b * self.wheel_vy + c * self.wheel_w) * dt * self.ticks_per_meter
+                 for a, b, c in self.encoder_wheels]
+        self.wheel_pulses = [p + t for p, t in zip(self.wheel_pulses, ticks)]
 
         self.stamp = self.get_clock().now().to_msg()
 
@@ -1154,10 +1154,10 @@ class AmrSimulator(Node):
         self.publish_odom()
         self.publish_ground_truth()
         self.publish_collision(collided)
+        self.effect_pub.publish(Bool(data=self.effect_active))
 
-        # 3. ส่งข้อมูล Topic ด้วยค่าสะสมที่แปลงเป็นจำนวนเต็ม (Integer)
-        self.publish_encoder(int(self.total_pulse_left), int(self.total_pulse_right))
-        self.publish_wheel_vel(wheel_v, wheel_w)
+        self.publish_encoder()
+        self.publish_wheel_vel(ticks, dt)
         self.publish_imu()
         self.publish_joint_states()
 
@@ -1175,15 +1175,20 @@ class AmrSimulator(Node):
         self.joint_pub.publish(js)
 
 
-    def publish_encoder(self, left_pulse, right_pulse):
+    def publish_encoder(self):
         msg = String()
-        msg.data = f"ENC:{left_pulse},{right_pulse}"
+        msg.data = 'ENC:' + ','.join(str(int(p)) for p in self.wheel_pulses)
         self.encoder_pub.publish(msg)
 
-    def publish_wheel_vel(self, v, w):
+    def publish_wheel_vel(self, ticks, dt):
+        """The chassis speed the encoders give, as a driver on the robot works it out."""
         msg = Twist()
-        msg.linear.x = float(v)
-        msg.angular.z = float(w)
+        if len(ticks) == 2:
+            left, right = (t / (self.ticks_per_meter * dt) for t in ticks)
+            msg.linear.x = (right + left) / 2.0
+            msg.angular.z = (right - left) / (self.axle_track or self.wheel_base)
+        else:  # three or four wheels also see the sideways speed
+            msg.linear.x, msg.linear.y, msg.angular.z = self.wheel_vx, self.wheel_vy, self.wheel_w
         self.wheel_vel_pub.publish(msg)
 
     def publish_imu(self):

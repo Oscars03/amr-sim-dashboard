@@ -143,10 +143,10 @@ export function parseURDF(xmlString) {
 
       extractedConfig = { kinematicModel, wheelBase, axleTrack, wheelRadius, wheelWidth, maxSteeringAngle, driveAxleX };
 
-      const addWheel = (ox, oy, linkName = "virtual_wheel") => {
+      const addWheel = (ox, oy, linkName = "virtual_wheel", yaw = 0) => {
         shapes.push({
           link: linkName, type: "box", w: wheelRadius * 2, d: wheelWidth, h: wheelRadius * 2,
-          ox, oy, oz: wheelRadius, yaw: 0, color: wheelColor,
+          ox, oy, oz: wheelRadius, yaw, color: wheelColor,
         });
       };
 
@@ -169,10 +169,12 @@ export function parseURDF(xmlString) {
         addWheel(rearX, axleTrack / 2, "virtual_wheel_rl");
         addWheel(rearX, -axleTrack / 2, "virtual_wheel_rr");
       } else if (kinematicModel === "omni") {
-        const radius = parseFloat(simConfig.querySelector("robot_radius")?.textContent ?? "0.3");
-        addWheel(0, radius, "virtual_wheel_fl");
-        addWheel(radius * Math.cos(Math.PI / 6), -radius * Math.sin(Math.PI / 6), "virtual_wheel_fr");
-        addWheel(-radius * Math.cos(Math.PI / 6), -radius * Math.sin(Math.PI / 6), "virtual_wheel_rl");
+        // Same places and order as Create Robot and the sim's /wheel/encoder.
+        const four = simConfig.querySelector("omni_wheel_count")?.textContent?.trim() === "4";
+        (four ? [45, 135, 225, 315] : [0, 120, 240]).forEach((deg, i) => {
+          const a = (deg * Math.PI) / 180;
+          addWheel((Math.cos(a) * axleTrack) / 2, (Math.sin(a) * axleTrack) / 2, `virtual_wheel_${i}`, a + Math.PI / 2);
+        });
       }
     }
 

@@ -14,7 +14,6 @@ const ICONS = {
   geometry: <Ico><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></Ico>,
   wheels: <Ico><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" /><path d="M12 3v6M12 15v6M3 12h6M15 12h6" /></Ico>,
   sensors: <Ico><path d="M4.93 19.07a10 10 0 0 1 0-14.14" /><path d="M7.76 16.24a6 6 0 0 1 0-8.49" /><path d="M16.24 7.76a6 6 0 0 1 0 8.49" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /><circle cx="12" cy="12" r="1.5" /></Ico>,
-  close: <Ico><path d="M18 6 6 18M6 6l12 12" /></Ico>,
   rocket: <Ico><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" /><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z" /><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" /><path d="M15 9h5s-.55 3.03-2 4c-1.62 1.08-5 0-5 0" /></Ico>,
 };
 
@@ -32,13 +31,13 @@ function ParamRow({ label, unit = '', value, onChange, min, max, step = 0.01, in
               color: text, borderRadius: '6px', fontSize: '12px', textAlign: 'right'
             }}
           />
-          {unit && <span style={{ fontSize: '11px', color: 'var(--color-text-sub)', minWidth: '20px' }}>{unit}</span>}
+          {unit && <span style={{ fontSize: '11px', color: 'var(--c-text-2)', minWidth: '20px' }}>{unit}</span>}
         </div>
       </div>
       <input
         type="range" min={min} max={max} step={step} value={value}
         onChange={e => onChange(parseFloat(e.target.value))}
-        style={{ display: 'block', width: '100%', accentColor: 'var(--color-accent)' }}
+        style={{ display: 'block', width: '100%', accentColor: 'var(--c-accent)' }}
       />
     </div>
   );
@@ -149,7 +148,7 @@ export default function CreateRobotView({ onCreated }) {
 
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = isDark ? '#0d0d14' : '#f4f6f8';
+      ctx.fillStyle = isDark ? '#0E1318' : '#E8EBF0'; // --c-canvas
       ctx.fillRect(0, 0, W, H);
 
       // Grid
@@ -249,9 +248,9 @@ export default function CreateRobotView({ onCreated }) {
           ctx.beginPath();
           for (let i = -1; i <= 1; i++) {
             const xOff = i * (lPx / 3.5);
-            const dy = (wPx / 2) * mecanumDir;
-            ctx.moveTo(xOff - dy, -dy);
-            ctx.lineTo(xOff + dy, dy);
+            const h = wPx / 2, dx = h * mecanumDir;
+            ctx.moveTo(xOff - dx, -h);
+            ctx.lineTo(xOff + dx, h);
           }
           ctx.stroke();
         }
@@ -352,10 +351,10 @@ export default function CreateRobotView({ onCreated }) {
   };
   const selectedColorName = COLOR_NAMES[form.color.toLowerCase()] || form.color.toUpperCase();
 
-  const bg = 'var(--color-paper)';
-  const text = 'var(--color-text)';
-  const inputBg = isDark ? '#1a1a24' : '#ffffff';
-  const border = 'var(--color-border)';
+  const bg = 'var(--c-panel)';
+  const text = 'var(--c-text-1)';
+  const inputBg = 'var(--c-panel-2)';
+  const border = 'var(--c-border-2)';
   const shared = { isDark, inputBg, border, text };
 
   // Kinematic model relevance rules for wheel parameters
@@ -370,15 +369,10 @@ export default function CreateRobotView({ onCreated }) {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'row-reverse', width: '100%', height: '100%', flex: 1, minHeight: 0, overflow: 'hidden', background: isDark ? '#08080c' : '#f0f2f5' }}>
+    <div style={{ display: 'flex', flexDirection: 'row-reverse', width: '100%', height: '100%', flex: 1, minHeight: 0, overflow: 'hidden', background: 'var(--c-bg)' }}>
 
       {/* ── Icon Strip (56px, rightmost) ─────────────────── */}
-      <div style={{ width: '56px', minWidth: '56px', background: isDark ? '#0e0e18' : '#f7f8fa', borderLeft: `1px solid ${border}`, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: '12px', gap: '4px', zIndex: 20 }}>
-        {/* Back */}
-        <button onClick={onExit} title="Back" style={{ width: '40px', height: '40px', borderRadius: '8px', border: 'none', background: 'transparent', color: 'var(--color-text-sub)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '8px' }}>
-          {ICONS.close}
-        </button>
-        <div style={{ width: '32px', height: '1px', background: border, marginBottom: '4px' }} />
+      <div style={{ width: '56px', minWidth: '56px', background: 'var(--c-panel)', borderLeft: `1px solid ${border}`, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: '12px', gap: '4px', zIndex: 20 }}>
         {SECTIONS.map(s => {
           const isActive = activeSection === s.key;
           return (
@@ -388,8 +382,8 @@ export default function CreateRobotView({ onCreated }) {
               onClick={() => setActiveSection(isActive ? null : s.key)}
               style={{
                 width: '40px', height: '40px', borderRadius: '8px', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', transition: 'all 0.15s',
-                background: isActive ? 'var(--color-accent)' : 'transparent',
-                boxShadow: isActive ? '0 2px 8px rgba(0,102,255,0.4)' : 'none',
+                color: isActive ? 'var(--c-accent)' : 'var(--c-text-2)',
+                background: isActive ? 'var(--c-accent-bg)' : 'transparent',
               }}
             >
               {s.icon}
@@ -403,7 +397,7 @@ export default function CreateRobotView({ onCreated }) {
           type="submit"
           disabled={loading}
           title="Deploy Robot"
-          style={{ width: '40px', height: '40px', borderRadius: '8px', border: 'none', background: 'var(--color-accent)', color: '#fff', cursor: loading ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px', boxShadow: '0 2px 8px rgba(0,102,255,0.4)' }}
+          style={{ width: '40px', height: '40px', borderRadius: '8px', border: 'none', background: 'var(--c-accent)', color: 'var(--c-bg)', cursor: loading ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}
         >
           {ICONS.rocket}
         </button>
@@ -411,10 +405,10 @@ export default function CreateRobotView({ onCreated }) {
 
       {/* ── Slide-out Content Panel ───────────────────────── */}
       {activeSection && (
-        <div style={{ width: '280px', minWidth: '280px', background: isDark ? '#12121c' : '#ffffff', borderLeft: `1px solid ${border}`, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', zIndex: 10, boxShadow: '-2px 0 12px rgba(0,0,0,0.1)' }}>
+        <div style={{ width: '280px', minWidth: '280px', background: 'var(--c-panel)', borderLeft: `1px solid ${border}`, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', zIndex: 10, boxShadow: '-2px 0 12px rgba(0,0,0,0.1)' }}>
           {/* Panel header */}
           <div style={{ padding: '14px 16px', borderBottom: `1px solid ${border}`, flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ display: 'flex', color: 'var(--color-accent)' }}>{SECTIONS.find(s => s.key === activeSection)?.icon}</span>
+            <span style={{ display: 'flex', color: 'var(--c-accent)' }}>{SECTIONS.find(s => s.key === activeSection)?.icon}</span>
             <span style={{ fontSize: '14px', fontWeight: 700, color: text }}>{SECTIONS.find(s => s.key === activeSection)?.label}</span>
           </div>
 
@@ -474,14 +468,14 @@ export default function CreateRobotView({ onCreated }) {
                   <div style={{ fontSize: '12px', fontWeight: 600, color: text, marginTop: '8px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                       <span>Body Color</span>
-                      <span style={{ fontSize: '11px', color: 'var(--color-accent)', fontWeight: 700 }}>{selectedColorName}</span>
+                      <span style={{ fontSize: '11px', color: 'var(--c-accent)', fontWeight: 700 }}>{selectedColorName}</span>
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                       {PRESET_COLORS.map(c => {
                         const isSelected = form.color.toLowerCase() === c.toLowerCase();
                         return (
                           <div key={c} onClick={() => set('color', c)} title={COLOR_NAMES[c] || c}
-                            style={{ width: '24px', height: '24px', borderRadius: '6px', background: c, cursor: 'pointer', transition: 'all 0.15s', boxShadow: isSelected ? `0 0 0 2px ${isDark ? '#12121c' : '#ffffff'}, 0 0 0 4px var(--color-accent)` : '0 2px 4px rgba(0,0,0,0.1)', transform: isSelected ? 'scale(1.15)' : 'scale(1)' }} />
+                            style={{ width: '24px', height: '24px', borderRadius: '6px', background: c, cursor: 'pointer', transition: 'all 0.15s', boxShadow: isSelected ? `0 0 0 2px var(--c-panel), 0 0 0 4px var(--c-accent)` : '0 2px 4px rgba(0,0,0,0.1)', transform: isSelected ? 'scale(1.15)' : 'scale(1)' }} />
                         );
                       })}
                       <div style={{ width: '24px', height: '24px', borderRadius: '6px', border: `1px solid ${border}`, overflow: 'hidden', cursor: 'pointer', position: 'relative' }}>
@@ -500,7 +494,7 @@ export default function CreateRobotView({ onCreated }) {
                       .filter(([gt]) => getAllowedGeometries(form.kinematic_model, form.omni_wheel_count).includes(gt))
                       .map(([gt, label]) => (
                         <button key={gt} type="button" onClick={() => set('geometry_type', gt)}
-                          style={{ flex: 1, padding: '8px 4px', borderRadius: '8px', cursor: 'pointer', fontSize: '11px', fontWeight: form.geometry_type === gt ? 700 : 500, border: '1.5px solid ' + (form.geometry_type === gt ? 'var(--color-accent)' : border), background: form.geometry_type === gt ? 'var(--color-accent-sub)' : inputBg, color: form.geometry_type === gt ? 'var(--color-accent)' : text, transition: 'all 0.15s' }}>{label}</button>
+                          style={{ flex: 1, padding: '8px 4px', borderRadius: '8px', cursor: 'pointer', fontSize: '11px', fontWeight: form.geometry_type === gt ? 700 : 500, border: '1.5px solid ' + (form.geometry_type === gt ? 'var(--c-accent)' : border), background: form.geometry_type === gt ? 'var(--c-accent-bg)' : inputBg, color: form.geometry_type === gt ? 'var(--c-accent)' : text, transition: 'all 0.15s' }}>{label}</button>
                       ))}
                   </div>
                   {form.geometry_type === 'circle' && <ParamRow label="Radius" unit="m" value={form.body_radius} min={0.1} max={2.0} step={0.01} onChange={v => set('body_radius', v)} {...shared} />}
@@ -515,14 +509,14 @@ export default function CreateRobotView({ onCreated }) {
               {/* Section: Wheel Parameters */}
               {activeSection === 'wheels' && (
                 <>
-                  <div style={{ background: isDark ? '#1a1a24' : '#f8f9fa', padding: '12px', borderRadius: '8px', marginBottom: '12px', border: `1px solid ${border}` }}>
+                  <div style={{ background: 'var(--c-panel-2)', padding: '12px', borderRadius: '8px', marginBottom: '12px', border: `1px solid ${border}` }}>
                     {showWheelBase && <ParamRow label="Wheel Base (F-R)" unit="m" value={form.wheel_base} min={0.1} max={2.0} step={0.01} onChange={v => set('wheel_base', v)} {...shared} inputBg={bg} />}
                     <ParamRow label="Axle Track (L-R)" unit="m" value={form.axle_track} min={0.1} max={2.0} step={0.01} onChange={v => set('axle_track', v)} {...shared} inputBg={bg} />
                   </div>
                   {showSteeringAngle && <ParamRow label="Max Steering Angle" unit="°" value={form.max_steering_angle} min={0} max={45} step={1} onChange={v => set('max_steering_angle', v)} {...shared} />}
                   <ParamRow label="Wheel Radius" unit="m" value={form.wheel_radius} min={0.02} max={0.3} step={0.005} onChange={v => set('wheel_radius', v)} {...shared} />
                   <ParamRow label="Wheel Width" unit="m" value={form.wheel_width} min={0.01} max={0.2} step={0.005} onChange={v => set('wheel_width', v)} {...shared} />
-                  <div style={{ background: isDark ? '#1a1a24' : '#f8f9fa', padding: '12px', borderRadius: '8px', marginTop: '8px', border: `1px solid ${border}` }}>
+                  <div style={{ background: 'var(--c-panel-2)', padding: '12px', borderRadius: '8px', marginTop: '8px', border: `1px solid ${border}` }}>
                     <div style={{ fontSize: '11px', color: text, opacity: 0.6, marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Actuator Dynamics · 0 = instant</div>
                     <ParamRow label="Max Linear Accel" unit="m/s²" value={form.max_linear_accel} min={0} max={5} step={0.1} onChange={v => set('max_linear_accel', v)} {...shared} inputBg={bg} />
                     {showSteeringAngle
@@ -563,25 +557,25 @@ export default function CreateRobotView({ onCreated }) {
       <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
         <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
 
-        <div style={{ position: 'absolute', top: '24px', left: '24px', background: isDark ? 'rgba(20,20,30,0.85)' : 'rgba(255,255,255,0.85)', padding: '16px', borderRadius: '12px', border: `1px solid ${border}`, color: text, pointerEvents: 'none', backdropFilter: 'blur(10px)', minWidth: '200px', boxShadow: '0 8px 32px rgba(0,0,0,0.1)' }}>
+        <div style={{ position: 'absolute', top: '24px', left: '24px', background: 'var(--c-panel)', opacity: 0.92, padding: '16px', borderRadius: '12px', border: `1px solid ${border}`, color: text, pointerEvents: 'none', backdropFilter: 'blur(10px)', minWidth: '200px', boxShadow: '0 8px 32px rgba(0,0,0,0.1)' }}>
           <h3 style={{ margin: '0 0 8px', fontSize: '14px', fontWeight: 800 }}>Live Preview</h3>
-          <p style={{ margin: '0 0 4px', fontSize: '12px', fontWeight: 600, color: 'var(--color-accent)' }}>
+          <p style={{ margin: '0 0 4px', fontSize: '12px', fontWeight: 600, color: 'var(--c-accent)' }}>
             {form.kinematic_model.replace('_', ' ').toUpperCase()}
           </p>
           <div style={{ marginTop: '10px', padding: '10px', borderRadius: '8px', background: isDark ? 'rgba(255,152,0,0.1)' : 'rgba(255,152,0,0.05)', border: '1px solid rgba(255,152,0,0.2)' }}>
             <div style={{ fontSize: '12px', fontWeight: 700, color: '#ff9800', marginBottom: '6px' }}>LiDAR</div>
             <div style={{ fontSize: '11px', color: text, opacity: 0.8, display: 'flex', justifyContent: 'space-between' }}><span>Range:</span> <b>{form.lidar_range_max} m</b></div>
-            <div style={{ fontSize: '11px', color: text, opacity: 0.8, display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}><span>X:</span> <b>{form.lidar_x.toFixed(2)} m</b></div>
-            <div style={{ fontSize: '11px', color: text, opacity: 0.8, display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}><span>Y:</span> <b>{form.lidar_y.toFixed(2)} m</b></div>
+            <div style={{ fontSize: '11px', color: text, opacity: 0.8, display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}><span>X:</span> <b>{Number(form.lidar_x).toFixed(2)} m</b></div>
+            <div style={{ fontSize: '11px', color: text, opacity: 0.8, display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}><span>Y:</span> <b>{Number(form.lidar_y).toFixed(2)} m</b></div>
           </div>
           <p style={{ margin: '10px 0 0', fontSize: '11px', opacity: 0.5, textAlign: 'center' }}>Scroll to zoom • Drag to pan</p>
         </div>
 
         <div style={{ position: 'absolute', bottom: '24px', right: '24px' }}>
           <button onClick={() => { viewRef.current.zoom = 1; viewRef.current.panX = 0; viewRef.current.panY = 0; }}
-            style={{ background: isDark ? 'rgba(30,30,40,0.8)' : 'rgba(255,255,255,0.8)', border: `1px solid ${border}`, color: text, padding: '10px 20px', borderRadius: '10px', cursor: 'pointer', fontSize: '13px', fontWeight: 700, backdropFilter: 'blur(8px)', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-            onMouseOver={e => e.currentTarget.style.background = isDark ? '#2a2a3a' : '#f0f0f0'}
-            onMouseOut={e => e.currentTarget.style.background = isDark ? 'rgba(30,30,40,0.8)' : 'rgba(255,255,255,0.8)'}>
+            style={{ background: 'var(--c-panel)', border: `1px solid ${border}`, color: text, padding: '10px 20px', borderRadius: '10px', cursor: 'pointer', fontSize: '13px', fontWeight: 700, backdropFilter: 'blur(8px)', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+            onMouseOver={e => e.currentTarget.style.background = 'var(--c-panel-2)'}
+            onMouseOut={e => e.currentTarget.style.background = 'var(--c-panel)'}>
             Reset View
           </button>
         </div>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="CPU of the sim stack per robot, room and office, percent of one core">
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="CPU of the sim stack per robot, Square Room and Shape Room, percent of one core">
 <style>
 svg{--bg:#ffffff;--t1:#191919;--t2:#666666;--grid:#e6e6e6;--s1:#257de0;--s2:#f47230}
 @media (prefers-color-scheme: dark){svg{--bg:#191919;--t1:#efefef;--t2:#9c9c9c;--grid:#333333;--s1:#338ced;--s2:#e76624}}
@@ -8,10 +8,10 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:var(-
 <rect width="640" height="300" rx="8" fill="var(--bg)"/>
 <text x="16" y="28" font-size="15" font-weight="600">Sim stack CPU while driving</text>
 <text x="16" y="47" class="t2">% of one CPU core · mean of 2 runs · i7-11800H, Ubuntu 24.04, ROS 2 Jazzy</text>
-<rect x="466" y="58" width="10" height="10" rx="2" fill="var(--s1)"/>
-<text x="481" y="67" class="t2">room</text>
-<rect x="544" y="58" width="10" height="10" rx="2" fill="var(--s2)"/>
-<text x="559" y="67" class="t2">office</text>
+<rect x="418" y="58" width="10" height="10" rx="2" fill="var(--s1)"/>
+<text x="433" y="67" class="t2">Square Room</text>
+<rect x="526" y="58" width="10" height="10" rx="2" fill="var(--s2)"/>
+<text x="541" y="67" class="t2">Shape Room</text>
 <line x1="56" x2="616" y1="256.0" y2="256.0" stroke="var(--grid)" stroke-width="1"/>
 <text x="48" y="260.0" text-anchor="end" class="t2 num">0%</text>
 <line x1="56" x2="616" y1="196.7" y2="196.7" stroke="var(--grid)" stroke-width="1"/>

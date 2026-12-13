@@ -1,14 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import useAppStore from '../../store/useAppStore';
-import logoDark from '/irish-wbg.png?url';
-import logoLight from '/imagermbg.png?url';
+import logo from '../../assets/logo.svg';
 import './Header.css';
 
 export default function Header() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isDark, setIsDark, setShowShortcuts } = useAppStore();
+  const { isDark, setIsDark, setShowShortcuts, notice, hideNotice } = useAppStore();
 
   const [appVersion, setAppVersion] = useState('0.0.0');
   const [isSpinningUpdate, setIsSpinningUpdate] = useState(false);
@@ -30,9 +29,27 @@ export default function Header() {
   return (
     <header className={`app-header ${isDark ? 'dark' : 'light'}`}>
       <div className="header-left">
-        <img src={isDark ? logoDark : logoLight} alt="IRiSH Logo" className="header-logo" onClick={() => navigate('/')} style={{ cursor: 'pointer' }} />
+        {!onDashboard && (
+          <button className="hdr-back" onClick={() => navigate('/')} title="Back to the simulator">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+            Back
+          </button>
+        )}
+        <img src={logo} alt="" className="header-logo" onClick={() => navigate('/')} style={{ cursor: 'pointer' }} />
         <span className="header-title" onClick={() => navigate('/')} style={{ cursor: 'pointer' }}>AMR Simulator</span>
         <span className="header-badge">v{appVersion}</span>
+      </div>
+      <div className="header-notice-slot" role="status">
+        {notice && (
+          <div className={`header-notice ${notice.kind}`}>
+            <span title={notice.text}>{notice.text}</span>
+            <button onClick={() => hideNotice()} title="Dismiss">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+            </button>
+          </div>
+        )}
       </div>
       <div className="header-right">
         {onDashboard && (

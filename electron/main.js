@@ -29,6 +29,15 @@ function sendToWin(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
 }
 
+// The server can fail before the page listens, so the page also asks for the
+// last error when it starts listening (preload.js).
+let backendError = null
+ipcMain.handle('get-backend-error', () => backendError)
+function reportBackendError(message) {
+  backendError = { message }
+  sendToWin('backend-error', backendError)
+}
+
 // electron-updater resets its own "already installing" flag when a second
 // quitAndInstall is refused, so its quit handler then runs `pkexec dpkg -i`
 // again. A double click on Restart now is enough to trigger that.
@@ -205,25 +214,39 @@ function checkAutoUpdate() {
     sendToWin('update-status', { status: 'downloaded', version: info.version, message: 'Update ready to install.', needsPassword })
   })
 
-  autoUpdater.checkForUpdatesAndNotify()
+  // Not before the page listens: a fast answer used to get lost, and the
+  // update window never opened.
+  ipcMain.once('update-listener-ready', () => autoUpdater.checkForUpdatesAndNotify())
+}
+
+// install.sh copies the icon out of the AppImage for the menu entry. An in-app
+// update replaces only the AppImage, so bring that copy up to date here.
+function refreshMenuIcon() {
+  const copy = path.join(app.getPath('home'), '.local/share/icons/irish-amr-sim.png')
+  if (!process.env.APPIMAGE || !fs.existsSync(copy)) return
+  try {
+    const icon = fs.readFileSync(path.join(__dirname, '../public/icon.png'))
+    if (!icon.equals(fs.readFileSync(copy))) fs.writeFileSync(copy, icon)
+  } catch { /* an old icon is not worth failing over */ }
 }
 
 app.whenReady().then(() => {
+  refreshMenuIcon()
   mapServer = fork(path.join(__dirname, '../map-server.cjs'), [], {
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
   })
 
   mapServer.on('error', (err) => {
     console.error('map-server process error:', err)
-    sendToWin('backend-error', { message: err.message })
+    reportBackendError(err.message)
   })
 
   mapServer.on('exit', (code, signal) => {
     if (!isQuitting) {
       console.warn(`map-server exited unexpectedly (code: ${code}, signal: ${signal})`)
-      sendToWin('backend-error', {
-        message: `Simulation backend stopped unexpectedly (code: ${code})`
-      })
+      reportBackendError(code === 98
+        ? 'Port 3001 is used by another program. Close it and reopen the app.'
+        : `The simulation server stopped (code ${code}). Reopen the app.`)
     }
   })
 

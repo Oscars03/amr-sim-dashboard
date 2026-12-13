@@ -42,12 +42,12 @@ export default function CoachTour({ isDark }) {
     },
     {
       title: 'Inspector & Control Tabs',
-      desc: 'Telemetry, Robot Setup & Spawn Pose, Teleop Drive, and Topic Monitor console are all organized in this panel.',
+      desc: 'Drive (robot pose and keypad), Setup (robot, world and spawn pose), and Console (Topic Monitor) are all in this panel.',
       pos: { top: '80px', right: '360px' },
       highlight: { top: '52px', right: '0px', width: '340px', bottom: '28px', borderRadius: '0px' },
     },
     {
-      title: 'Status & Telemetry Bar',
+      title: 'Status Bar',
       desc: 'Real-time indicators for ROS 2 connection, Environment readiness, FPS limit toggle, and Real-Time Factor (RTF).',
       pos: { bottom: '48px', left: '20px' },
       highlight: { bottom: '0px', left: '0px', right: '0px', height: '28px', borderRadius: '0px' },

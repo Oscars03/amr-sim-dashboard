@@ -28,8 +28,7 @@ def node():
 def test_reset_pose_service(node):
     # Change pose and state
     node.pose = {'x': 10.5, 'y': -3.2, 'theta': 1.57, 'vx': 1.0, 'vy': 0.0, 'w': 0.5}
-    node.total_pulse_left = 100.0
-    node.total_pulse_right = 100.0
+    node.wheel_pulses = [100.0, 100.0]
     node.current_steering_angle = 0.4
 
     req = Trigger.Request()
@@ -41,14 +40,14 @@ def test_reset_pose_service(node):
     assert node.pose['y'] == node._initial_pose[1]
     assert node.pose['theta'] == node._initial_pose[2]
     assert node.pose['vx'] == 0.0
-    assert node.total_pulse_left == 0.0
+    assert node.wheel_pulses == [0.0, 0.0]
     assert node.current_steering_angle == 0.0
 
 
 def test_reset_pose_topic(node):
     # Change pose and state
     node.pose = {'x': 7.0, 'y': 8.0, 'theta': -1.2, 'vx': 0.5, 'vy': 0.0, 'w': 0.2}
-    node.total_pulse_left = 50.0
+    node.wheel_pulses = [50.0, 0.0]
 
     msg = Empty()
     node.reset_pose_topic_callback(msg)
@@ -57,7 +56,7 @@ def test_reset_pose_topic(node):
     assert node.pose['y'] == node._initial_pose[1]
     assert node.pose['theta'] == node._initial_pose[2]
     assert node.pose['vx'] == 0.0
-    assert node.total_pulse_left == 0.0
+    assert node.wheel_pulses == [0.0, 0.0]
 
 
 def test_reset_goes_to_a_new_initial_pose(node):

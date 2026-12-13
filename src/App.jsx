@@ -21,6 +21,7 @@ export default function App() {
     setEnvData,
     showEnvModal,
     setShowEnvModal,
+    showNotice,
   } = useAppStore();
 
   const fetchEnv = useCallback(async () => {
@@ -38,6 +39,10 @@ export default function App() {
   useEffect(() => {
     fetchEnv();
   }, [fetchEnv]);
+
+  useEffect(() => window.electronAPI?.onBackendError?.(
+    ({ message }) => showNotice('danger', message, 0)
+  ), [showNotice]);
 
   useEffect(() => {
     let retryTimer = null;

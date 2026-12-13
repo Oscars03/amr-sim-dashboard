@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 
-const useAppStore = create((set) => ({
+let noticeTimer;
+let stickyNotice = null;
+
+const useAppStore = create((set, get) => ({
   // Theme state
   isDark: true,
   setIsDark: (val) => set({ isDark: val }),
@@ -50,6 +53,29 @@ const useAppStore = create((set) => ({
   // Spawn Pose Config { x: 0, y: 0, yaw: 0 } (yaw in degrees)
   spawnPose: { x: 0, y: 0, yaw: 0 },
   setSpawnPose: (pose) => set({ spawnPose: pose }),
+
+  // One short message at a time, in the middle of the top bar (Header).
+  // kind: success | info | warn | danger. ms = 0 is sticky: it stays until it is
+  // hidden, and comes back after a timed notice that covered it.
+  notice: null,
+  showNotice: (kind, text, ms = 4000) => {
+    clearTimeout(noticeTimer);
+    const notice = { kind, text };
+    if (ms) noticeTimer = setTimeout(() => set({ notice: stickyNotice }), ms);
+    else stickyNotice = notice;
+    set({ notice });
+  },
+  // Hides what is on screen; withSticky also drops a sticky notice under it.
+  hideNotice: (withSticky = false) => {
+    clearTimeout(noticeTimer);
+    if (withSticky || get().notice === stickyNotice) stickyNotice = null;
+    set({ notice: stickyNotice });
+  },
+
+  // Sim watchdog, as set in the Drive tab. Here so that it survives a visit to
+  // Create Robot / World, like the spawn pose.
+  watchdogEnabled: false,
+  setWatchdogEnabled: (val) => set({ watchdogEnabled: val }),
 
   // Shortcuts Modal
   showShortcuts: false,
