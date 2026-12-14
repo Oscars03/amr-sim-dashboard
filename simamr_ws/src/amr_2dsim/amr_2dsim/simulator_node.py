@@ -6,7 +6,7 @@ from sensor_msgs.msg import LaserScan, Imu, JointState, Image
 from std_msgs.msg import String, Bool, Float64, Empty
 from std_srvs.srv import Trigger
 from rcl_interfaces.msg import SetParametersResult
-from tf2_ros import TransformBroadcaster
+from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 from nav_msgs.msg import Odometry
 import math
 import time
@@ -309,6 +309,14 @@ def encoder_wheels(model, wheel_base, axle_track, omni_wheel_count):
         angles = (45, 135, 225, 315) if omni_wheel_count == 4 else (0, 120, 240)
         return [(-math.sin(a), math.cos(a), track / 2.0) for a in map(math.radians, angles)]
     return [(1.0, 0.0, -track / 2.0), (1.0, 0.0, track / 2.0)]
+
+
+def urdf_has_link(urdf_path: str, name: str) -> bool:
+    """Say whether the URDF has a link called `name` (False if it cannot be read)."""
+    try:
+        return any(link.get('name') == name for link in ET.parse(urdf_path).getroot().findall('link'))
+    except (OSError, ET.ParseError):
+        return False
 
 
 def parse_base_link_box(urdf_path: str):
@@ -725,7 +733,18 @@ class AmrSimulator(Node):
             f"{self.laser_range_max:.1f} m, {1.0/self._scan_time:.1f} Hz")
 
         self.tf_broadcaster = TransformBroadcaster(self)
-        
+        # slam_toolbox and Nav2 look for base_footprint unless told otherwise. In 2D it
+        # is the same point as base_link. It hangs below base_link, so odom -> base_link
+        # stays as it is. A robot with its own base_footprint link keeps that one.
+        self.static_tf_broadcaster = StaticTransformBroadcaster(self)
+        if not urdf_has_link(urdf_file_path, 'base_footprint'):
+            t = TransformStamped()
+            t.header.stamp = self.get_clock().now().to_msg()
+            t.header.frame_id = 'base_link'
+            t.child_frame_id = 'base_footprint'
+            t.transform.rotation.w = 1.0
+            self.static_tf_broadcaster.sendTransform(t)
+
         self.odom_pub = self.create_publisher(Odometry, '/odom', 10)
         # The simulator's true pose and twist, in its world frame (= the map frame when
         # the Nav2 map is drawn from the same world, as in the thesis harness). Always

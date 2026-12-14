@@ -89,7 +89,7 @@ The sim sends:
 | `/odom` | `nav_msgs/Odometry` | position from the wheels. With the robots in the app it has no error, so it equals `/ground_truth/odom` |
 | `/ground_truth/odom` | `nav_msgs/Odometry` | true position |
 | `/tf` | `tf2_msgs/TFMessage` | `odom` to `base_link` |
-| `/tf_static` | `tf2_msgs/TFMessage` | where the lidar sits on the robot |
+| `/tf_static` | `tf2_msgs/TFMessage` | where the lidar sits on the robot, and `base_footprint`, the same point as `base_link` |
 | `/robot_description` | `std_msgs/String` | the URDF, so RViz can draw the robot |
 | `/scan` | `sensor_msgs/LaserScan` | lidar |
 | `/imu` | `sensor_msgs/Imu` | true heading, and the turn rate you commanded. No noise |
@@ -105,6 +105,64 @@ Services, both `std_srvs/Trigger`: `/actuate_effect` starts the effect, a 3 s fi
 `/initialpose` (2D Pose Estimate in RViz) does not move the robot. As on a real robot, it is only for your localization node, such as AMCL.
 
 To drive from your own node, first switch to Terminal in the Drive tab, so the app stops publishing `/cmd_vel`. The robot keeps following the last command until it gets a new one. With WATCHDOG on, it stops 0.5 s after the commands stop. If you started the app with a `ROS_DOMAIN_ID`, set the same number in the terminal first, for example `export ROS_DOMAIN_ID=17`.
+
+## Mapping and navigation
+
+The sim works with slam_toolbox and Nav2. Install them once:
+
+```bash
+sudo apt install ros-$ROS_DISTRO-slam-toolbox ros-$ROS_DISTRO-navigation2 ros-$ROS_DISTRO-nav2-bringup
+```
+
+Press Launch in the app first and leave it running. Run each command below in its own terminal.
+
+### Make a map
+
+```bash
+ros2 launch slam_toolbox online_async_launch.py use_sim_time:=false
+```
+
+```bash
+ros2 launch nav2_bringup rviz_launch.py
+```
+
+Drive around in the app until the whole room shows in RViz, then save the map as `~/room.yaml`:
+
+```bash
+ros2 run nav2_map_server map_saver_cli -f ~/room --ros-args -p save_map_timeout:=10.0
+```
+
+### Drive to a goal
+
+Stop slam_toolbox with `Ctrl+C`, keep RViz open, and start Nav2 with your map:
+
+```bash
+ros2 launch nav2_bringup bringup_launch.py map:=$HOME/room.yaml
+```
+
+In RViz, click 2D Pose Estimate and drag an arrow from where the robot is, in the direction it faces. Then click Nav2 Goal and do the same where it should go.
+
+Nav2's default settings work for tango and mecanum. rhino steers like a car and needs its own Nav2 settings.
+
+On Ubuntu 26.04 (Lyrical), Nav2 sends `/cmd_vel` as `TwistStamped`, but the sim reads `Twist`. Make this settings file once, and add `params_file:=$HOME/nav2.yaml` to the Nav2 command:
+
+```bash
+{ cat /opt/ros/lyrical/share/nav2_bringup/params/nav2_params.yaml; printf '\n/**:\n  ros__parameters:\n    enable_stamped_cmd_vel: false\n'; } > ~/nav2.yaml
+```
+
+### With the tango_controller package
+
+Use its own launch files in place of the slam_toolbox and Nav2 commands above. The second one opens RViz too.
+
+```bash
+ros2 launch tango_controller mapping.launch.py
+```
+
+```bash
+ros2 launch tango_controller navigation.launch.py map:=$HOME/room.yaml
+```
+
+Do not run `tango_bringup.launch.py` with the sim. It drives the real robot, and its `/odom` would clash with the sim's.
 
 ## Troubleshooting
 
@@ -124,7 +182,7 @@ Run the install line with `--check` first. It lists what is missing.
 
 | Test | Result |
 | --- | --- |
-| Sim unit tests (pytest) | 161/161 |
+| Sim unit tests (pytest) | 164/164 |
 | App unit tests (vitest) and lint | 122/122 |
 | Drive every robot in every world | 6/6 |
 | `install.sh` on clean Ubuntu 22.04, 24.04, 26.04 × amd64, arm64 ([CI](.github/workflows/install-smoke.yml)) | 6/6 |

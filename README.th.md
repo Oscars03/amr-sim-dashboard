@@ -89,7 +89,7 @@ sim ส่งออกมา:
 | `/odom` | `nav_msgs/Odometry` | ตำแหน่งที่คิดจากล้อ หุ่นที่มากับแอปไม่มี error ค่าจึงเท่ากับ `/ground_truth/odom` |
 | `/ground_truth/odom` | `nav_msgs/Odometry` | ตำแหน่งจริง |
 | `/tf` | `tf2_msgs/TFMessage` | `odom` ไป `base_link` |
-| `/tf_static` | `tf2_msgs/TFMessage` | ตำแหน่ง lidar บนตัวหุ่น |
+| `/tf_static` | `tf2_msgs/TFMessage` | ตำแหน่ง lidar บนตัวหุ่น และ `base_footprint` ซึ่งเป็นจุดเดียวกับ `base_link` |
 | `/robot_description` | `std_msgs/String` | URDF ให้ RViz วาดหุ่น |
 | `/scan` | `sensor_msgs/LaserScan` | lidar |
 | `/imu` | `sensor_msgs/Imu` | ทิศจริงของหุ่น และอัตราการหมุนที่สั่งไป ไม่มี noise |
@@ -105,6 +105,64 @@ service มี 2 ตัว เป็น `std_srvs/Trigger` ทั้งคู่
 `/initialpose` (ปุ่ม 2D Pose Estimate ใน RViz) ไม่ทำให้หุ่นใน sim ย้ายที่ ใช้แค่บอก node localization เช่น AMCL ว่าหุ่นอยู่ตรงไหน แบบเดียวกับหุ่นจริง
 
 ถ้าจะขับจาก node ของตัวเอง ให้สลับเป็น Terminal ในแท็บ Drive ก่อน แอปจะได้หยุด publish `/cmd_vel` หุ่นจะวิ่งตามคำสั่งล่าสุดไปเรื่อย ๆ จนกว่าจะได้คำสั่งใหม่ ถ้าเปิด WATCHDOG ไว้ แล้วไม่มีคำสั่งเข้ามา 0.5 วินาที หุ่นจะหยุดเอง ถ้าเปิดแอปด้วย `ROS_DOMAIN_ID` ให้ตั้งเลขเดียวกันใน terminal ก่อน เช่น `export ROS_DOMAIN_ID=17`
+
+## ทำแผนที่และนำทาง
+
+sim ใช้กับ slam_toolbox และ Nav2 ได้ ติดตั้งครั้งเดียว:
+
+```bash
+sudo apt install ros-$ROS_DISTRO-slam-toolbox ros-$ROS_DISTRO-navigation2 ros-$ROS_DISTRO-nav2-bringup
+```
+
+กด Launch ในแอปก่อน แล้วเปิดแอปทิ้งไว้ คำสั่งข้างล่างให้รันแยกคนละ terminal
+
+### ทำแผนที่
+
+```bash
+ros2 launch slam_toolbox online_async_launch.py use_sim_time:=false
+```
+
+```bash
+ros2 launch nav2_bringup rviz_launch.py
+```
+
+ขับหุ่นในแอปจนเห็นทั้งห้องใน RViz แล้วบันทึกแผนที่เป็น `~/room.yaml`:
+
+```bash
+ros2 run nav2_map_server map_saver_cli -f ~/room --ros-args -p save_map_timeout:=10.0
+```
+
+### ให้หุ่นวิ่งไปจุดหมาย
+
+ปิด slam_toolbox ด้วย `Ctrl+C` เปิด RViz ไว้เหมือนเดิม แล้วเปิด Nav2 พร้อมแผนที่ที่ทำไว้:
+
+```bash
+ros2 launch nav2_bringup bringup_launch.py map:=$HOME/room.yaml
+```
+
+ใน RViz กด 2D Pose Estimate แล้วลากลูกศรจากจุดที่หุ่นอยู่ ไปทางที่หุ่นหันหน้า จากนั้นกด Nav2 Goal แล้วลากแบบเดียวกันตรงจุดที่อยากให้ไป
+
+ค่าเริ่มต้นของ Nav2 ใช้ได้กับ tango และ mecanum ส่วน rhino เลี้ยวแบบรถยนต์ ต้องตั้งค่า Nav2 เพิ่มเอง
+
+บน Ubuntu 26.04 (Lyrical) Nav2 ส่ง `/cmd_vel` เป็น `TwistStamped` แต่ sim อ่าน `Twist` ให้สร้างไฟล์ตั้งค่านี้ครั้งเดียว แล้วเติม `params_file:=$HOME/nav2.yaml` ท้ายคำสั่งเปิด Nav2:
+
+```bash
+{ cat /opt/ros/lyrical/share/nav2_bringup/params/nav2_params.yaml; printf '\n/**:\n  ros__parameters:\n    enable_stamped_cmd_vel: false\n'; } > ~/nav2.yaml
+```
+
+### ใช้กับ package tango_controller
+
+ใช้ launch ของ package แทนคำสั่ง slam_toolbox และ Nav2 ข้างบน ตัวที่สองเปิด RViz ให้ด้วย
+
+```bash
+ros2 launch tango_controller mapping.launch.py
+```
+
+```bash
+ros2 launch tango_controller navigation.launch.py map:=$HOME/room.yaml
+```
+
+อย่ารัน `tango_bringup.launch.py` พร้อม sim เพราะเป็นตัวคุมหุ่นจริง และ `/odom` จะชนกับของ sim
 
 ## แก้ปัญหา
 
@@ -124,7 +182,7 @@ service มี 2 ตัว เป็น `std_srvs/Trigger` ทั้งคู่
 
 | ทดสอบ | ผล |
 | --- | --- |
-| unit test ของ sim (pytest) | 161/161 |
+| unit test ของ sim (pytest) | 164/164 |
 | unit test ของแอป (vitest) และ lint | 122/122 |
 | ขับหุ่นทุกตัวในทุก world | 6/6 |
 | `install.sh` บน Ubuntu เปล่า 22.04, 24.04, 26.04 × amd64, arm64 ([CI](.github/workflows/install-smoke.yml)) | 6/6 |
