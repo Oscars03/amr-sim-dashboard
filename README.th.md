@@ -18,19 +18,14 @@ simulator หุ่นยนต์เคลื่อนที่แบบ 2D บ
 bash <(wget -qO- https://raw.githubusercontent.com/Oscars03/amr-sim-dashboard/main/install.sh)
 ```
 
-สคริปต์จะแสดงก่อนว่าเครื่องมีอะไรแล้วและขาดอะไร แล้วลงส่วนที่ขาดให้เอง ตามลำดับนี้:
+สคริปต์จะแสดงว่าเครื่องมีอะไรแล้วและขาดอะไร แล้วลงส่วนที่ขาดให้:
 
-1. ROS 2 apt repository
-2. ROS 2 Desktop ซึ่งมี RViz มาด้วย: Humble บน 22.04, Jazzy บน 24.04, Lyrical บน 26.04 ถ้ามี ROS 2 Desktop อยู่แล้วจะข้ามข้อนี้
-3. rosbridge และ rosapi
-4. numpy
-5. libfuse2 ซึ่ง AppImage ต้องใช้ตอนเปิด
-6. ไลบรารีที่หน้าต่างแอปต้องใช้ (ลงเฉพาะตัวที่ขาด)
-7. เพิ่ม 1 บรรทัดท้ายไฟล์ `~/.bashrc` ให้พิมพ์ `ros2` ได้ในทุก terminal ที่เปิดใหม่ ถ้า `~/.bashrc` โหลด ROS 2 หรือ workspace ของ ROS 2 อยู่แล้ว จะไม่แก้ไฟล์นี้
-8. ตัวแอป เก็บไว้ที่ `~/Applications/irish-amr-sim.AppImage`
-9. ชื่อแอปในเมนูของ Ubuntu
+- ROS 2 Desktop จาก ROS 2 apt repository มี RViz มาด้วย: Humble บน 22.04, Jazzy บน 24.04, Lyrical บน 26.04
+- rosbridge, rosapi, numpy, libfuse2 และไลบรารีที่หน้าต่างแอปต้องใช้
+- ตัวแอป เก็บไว้ที่ `~/Applications/irish-amr-sim.AppImage` และชื่อแอปในเมนูของ Ubuntu
+- 1 บรรทัดท้ายไฟล์ `~/.bashrc` ให้พิมพ์ `ros2` ได้ในทุก terminal ที่เปิดใหม่ ถ้าไฟล์นี้โหลด ROS 2 หรือ workspace ของ ROS 2 อยู่แล้ว จะไม่แก้
 
-ROS 2 ที่มีอยู่แล้วจะไม่หาย สคริปต์จะลงเพิ่มเฉพาะ package ที่ขาด ส่วนตัวแอปจะโหลดใหม่ก็ต่อเมื่อมีเวอร์ชันใหม่กว่า บน Ubuntu 22.04 สคริปต์จะอัปเดต systemd และ udev ก่อนลง ROS 2 ตามที่เอกสาร ROS 2 แนะนำ ถ้าเคยลงแอปจาก `.deb` ไว้ด้วย สคริปต์จะถามว่าจะลบตัวนั้นไหม
+ROS 2 ที่มีอยู่แล้วจะไม่หาย ตัวแอปจะโหลดใหม่ก็ต่อเมื่อมีเวอร์ชันใหม่กว่า บน Ubuntu 22.04 สคริปต์จะอัปเดต systemd และ udev ก่อนลง ROS 2 ตามที่เอกสาร ROS 2 แนะนำ ถ้าเคยลงแอปจาก `.deb` ไว้ด้วย สคริปต์จะถามว่าจะลบตัวนั้นไหม
 
 `sudo` จะขอรหัสผ่านครั้งเดียวก่อนเริ่มขั้นแรก รันบรรทัดเดิมซ้ำเมื่อไรก็ได้ ถ้าแค่อยากดูว่าขาดอะไรโดยไม่ลงอะไร ให้เติม `--check` ต่อท้าย:
 
@@ -173,9 +168,9 @@ ros2 launch tango_controller navigation.launch.py map:=$HOME/room.yaml
 | AppImage เปิดไม่ขึ้น หรือขึ้น `error loading libfuse.so.2` | รัน[คำสั่งติดตั้ง](#ติดตั้ง)อีกครั้ง หรือ `sudo apt install libfuse2t64` (22.04 ใช้ `libfuse2`) |
 | Environment Check มีข้อสีแดง | รัน[คำสั่งติดตั้ง](#ติดตั้ง)อีกครั้ง แล้วปิดแอปและเปิดใหม่ |
 | แอปขึ้นว่า port 3001 หรือ 9090 ถูกใช้อยู่ | ปิดแอปก่อน หาโปรแกรมที่ใช้ port นั้นด้วย `ss -ltnp \| grep -E ':(3001\|9090) '` ปิดมัน แล้วเปิดแอปใหม่ |
-| แอปขึ้นว่า simulation หยุดเพราะ error | แท็บ Setup จะแสดงข้อความท้าย ๆ จาก ROS 2 ให้กด Launch ลองใหม่ ถ้ายังหยุดอีก ให้เปิด [issue](https://github.com/Oscars03/amr-sim-dashboard/issues) พร้อมข้อความนั้น |
+| แอปขึ้นว่า simulation หยุดเพราะ error หรือไม่มีข้อมูลจากหุ่น | ถ้ามี error แท็บ Setup จะแสดงข้อความท้าย ๆ จาก ROS 2 ให้กด Stop แล้วกด Launch ถ้ายังเป็นอีก ให้เปิดแอปด้วย `~/Applications/irish-amr-sim.AppImage 2>&1 \| tee ~/amr.log` แล้วส่ง `amr.log` มาใน [issue](https://github.com/Oscars03/amr-sim-dashboard/issues) |
 | หน้าจอดำหรือกระตุกใน VM | เปิด 3D acceleration หรือเปิดแอปด้วย `LIBGL_ALWAYS_SOFTWARE=1 ~/Applications/irish-amr-sim.AppImage --disable-gpu` |
-| ในห้องเรียนที่ใช้ Ubuntu 22.04 หุ่นของเราขยับตอนเพื่อนขับ | เครื่องที่อยู่ในเครือข่ายเดียวกันจะเห็น ROS 2 ของกันและกัน รวมถึง VM ที่ต่อเน็ตแบบ Bridged ให้แต่ละคนใช้เลขไม่ซ้ำกันระหว่าง 0 ถึง 101: `ROS_DOMAIN_ID=17 ~/Applications/irish-amr-sim.AppImage` ([ROS 2 docs](https://github.com/ros2/ros2_documentation/blob/jazzy/source/Concepts/Intermediate/About-Domain-ID.rst)) |
+| บน Ubuntu 22.04 หุ่นของเราขยับตอนเพื่อนขับ | เครื่องที่อยู่ในเครือข่ายเดียวกันจะเห็น ROS 2 ของกันและกัน รวมถึง VM ที่ต่อเน็ตแบบ Bridged ให้แต่ละคนใช้เลขไม่ซ้ำกันระหว่าง 0 ถึง 101: `ROS_DOMAIN_ID=17 ~/Applications/irish-amr-sim.AppImage` ([ROS 2 docs](https://github.com/ros2/ros2_documentation/blob/jazzy/source/Concepts/Intermediate/About-Domain-ID.rst)) |
 | บน Ubuntu 24.04 หรือ 26.04 คอมพิวเตอร์เครื่องอื่นไม่เห็นหุ่น | แอปให้ ROS 2 คุยกันแค่ในเครื่องของเรา ถ้าอยากให้เครื่องอื่นเห็น ให้เปิดแอปด้วย `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET ~/Applications/irish-amr-sim.AppImage` |
 | อัปเดตไม่ผ่าน | AppImage ต้องอยู่ในโฟลเดอร์ที่เราเขียนได้ เช่น `~/Applications` |
 | พิมพ์ `ros2` ใน terminal แล้วขึ้น `command not found` | เปิด terminal ใหม่ หรือรัน `source /opt/ros/jazzy/setup.bash` ใน terminal เดิม (22.04 ใช้ `humble`, 26.04 ใช้ `lyrical`) |
@@ -189,6 +184,7 @@ ros2 launch tango_controller navigation.launch.py map:=$HOME/room.yaml
 | ขับหุ่นทุกตัวในทุก world | 6/6 |
 | `install.sh` บน Ubuntu เปล่า 22.04, 24.04, 26.04 × amd64, arm64 ([CI](.github/workflows/install-smoke.yml)) | 6/6 |
 | ไฟล์ `.deb` ของ release บน ROS 2 Humble, Jazzy, Lyrical ที่เพิ่งลงใหม่ × amd64, arm64 ([CI](.github/workflows/release-smoke.yml)) | 6/6 |
+| เปิด sim บนเครื่องที่ตั้งค่าผิด (pip, conda, RMW, `ROS_DOMAIN_ID`, port 9090) ทั้ง 6 ระบบเดิม: เปิดได้ หรือบอกว่าผิดตรงไหน ([CI](.github/workflows/launch-check.yml)) | 6/6 |
 | อัปเดตจากในแอป (AppImage) | ใช้ได้ |
 | software rendering ไม่มี GPU | ใช้ได้ |
 
