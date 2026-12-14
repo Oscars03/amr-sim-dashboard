@@ -29,7 +29,8 @@ const odomOverBridge = () => new Promise((resolve) => {
   const ws = new WebSocket('ws://127.0.0.1:9090');
   const done = (ok) => { clearTimeout(timer); ws.close(); resolve(ok); };
   const timer = setTimeout(() => done(false), 5000);
-  ws.onerror = () => done(false);
+  // No close() here: on Node 22 that fires this same event again, without end.
+  ws.onerror = () => { clearTimeout(timer); resolve(false); };
   ws.onmessage = () => done(true);
   ws.onopen = () => ws.send(JSON.stringify({ op: 'subscribe', topic: '/odom', type: 'nav_msgs/msg/Odometry' }));
 });
