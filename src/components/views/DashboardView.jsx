@@ -38,6 +38,7 @@ const IDLE_MOVE_EPS_DEG = 1.0;  // degrees
 import { parseURDF, drawRobot, normaliseMap, buildTransform, pxPerMetre, easePose } from '../../utils/robot';
 import { twistFromKeys } from '../../utils/teleop';
 import { makeFrameGate } from '../../utils/frameGate';
+import { SLIDE_BELOW, viewShift } from '../../utils/slidePanel';
 
 // Puts the sim robot at the spawn pose from Setup. Not /initialpose: as on a real
 // robot, that topic belongs to the localization and does not move anything.
@@ -78,7 +79,7 @@ function getFollowPan(pose, mapData, urdf, width, height, view) {
 // ─────────────────────────────────────────────────────────────────────────────
 // WorldMap Component
 // ─────────────────────────────────────────────────────────────────────────────
-const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, steeringRef, urdf, width = 560, height = 560, isDark, effectActive, effectStartTime, effectEndTime, collisionActive, onFollowChange, onFpsSample }, ref) {
+const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, steeringRef, urdf, width = 560, height = 560, isDark, effectActive, effectStartTime, effectEndTime, collisionActive, onFollowChange, onFpsSample, centerShift = 0 }, ref) {
   const canvasRef = useRef(null);
   const drawRef = useRef(null);
   const fpsLimit = useAppStore((s) => s.fpsLimit);
@@ -95,6 +96,7 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
   // and the follow camera so the two never disagree. Null = no sample yet.
   const renderPoseRef = useRef(null);
   const lastDrawTsRef = useRef(0);
+  const shiftRef = useRef(0); // eased toward centerShift, px
 
   // Single source of truth for the toolbar's highlight.
   //
@@ -196,7 +198,7 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
     needsRedrawRef.current = true;
     effectActiveRef.current = effectActive;
     collisionActiveRef.current = collisionActive;
-  }, [effectActive, collisionActive, mapData, urdf, isDark, view, followRobot, width, height]);
+  }, [effectActive, collisionActive, mapData, urdf, isDark, view, followRobot, width, height, centerShift]);
 
   const dragRef = useRef({
     isMiddle: false,
@@ -243,7 +245,7 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
       if (followRobot) {
         setFollowRobot(false);
         const { panX, panY } = getFollowPan(renderPoseRef.current, mapData, urdf, width, height, view);
-        setView((v) => ({ ...v, panX, panY }));
+        setView((v) => ({ ...v, panX: panX + shiftRef.current, panY }));
       }
       const dx = e.clientX - dragRef.current.lastX;
       const dy = e.clientY - dragRef.current.lastY;
@@ -341,7 +343,11 @@ const WorldMap = React.memo(forwardRef(function WorldMap({ mapData, poseRef, ste
       // already did it (and its snap-on-teleport covers /reset_pose between runs).
       const rx = width - offsetX - (render.y - origin_y) * scale;
       const ry = height - offsetY - (render.x - origin_x) * scale;
-      ctx.translate(width / 2, height / 2);
+      // The open panel covers the right side: follow in the middle of what is left.
+      const gap = centerShift - shiftRef.current;
+      shiftRef.current = Math.abs(gap) < 0.5 ? centerShift : shiftRef.current + gap * 0.3;
+      if (shiftRef.current !== centerShift) needsRedrawRef.current = true;
+      ctx.translate(width / 2 + shiftRef.current, height / 2);
       ctx.scale(view.zoom, view.zoom);
       ctx.rotate(view.rotation);
       ctx.translate(-rx, -ry);
@@ -2798,8 +2804,6 @@ export default function DashboardView() {
     };
   }, []);
 
-  const inspectorCollapsed = winSize.w < 1280;
-
   // RTF ref for status bar — updated at 1 Hz inside WorldMap, lifted via callback
   const rtfRef = useRef('1.00');
   const [statusRtf, setStatusRtf] = useState('1.00');
@@ -2853,12 +2857,16 @@ export default function DashboardView() {
   const [inspOpen, setInspOpen] = useState(() => {
     try { return localStorage.getItem('inspector-open') !== 'false'; } catch { return true; }
   });
+  // In a small window the panel slides over the map instead, and starts closed.
+  const slides = winSize.w < SLIDE_BELOW;
+  const [slideOpen, setSlideOpen] = useState(false);
+  const panelOpen = slides ? slideOpen : inspOpen;
+  const setPanelOpen = slides ? setSlideOpen : setInspOpen;
   const toggleInsp = () => {
-    setInspOpen(o => {
-      const next = !o;
-      try { localStorage.setItem('inspector-open', String(next)); } catch { /* ignore storage errors */ }
-      return next;
-    });
+    const next = !panelOpen;
+    setPanelOpen(next);
+    if (slides) return;
+    try { localStorage.setItem('inspector-open', String(next)); } catch { /* ignore storage errors */ }
   };
 
   const TAB_ICONS = {
@@ -2918,19 +2926,19 @@ export default function DashboardView() {
       id: 'tab-drive',
       label: 'Switch to Drive Tab',
       desc: 'Teleoperate robot using 3x3 directional keypad',
-      run: () => { setTab('drive'); if (!inspOpen) setInspOpen(true); },
+      run: () => { setTab('drive'); setPanelOpen(true); },
     },
     {
       id: 'tab-setup',
       label: 'Switch to Setup Tab',
       desc: 'Configure robot, map, and spawn coordinates',
-      run: () => { setTab('setup'); if (!inspOpen) setInspOpen(true); },
+      run: () => { setTab('setup'); setPanelOpen(true); },
     },
     {
       id: 'tab-console',
       label: 'Switch to Console Tab',
       desc: 'Inspect ROS 2 topics and raw JSON streams',
-      run: () => { setTab('console'); if (!inspOpen) setInspOpen(true); },
+      run: () => { setTab('console'); setPanelOpen(true); },
     },
     {
       id: 'toggle-theme',
@@ -2969,7 +2977,7 @@ export default function DashboardView() {
       shortcut: '?',
       run: () => setShowShortcuts(true),
     },
-  ], [rosObj, inspOpen, isDark, setIsDark, setShowEnvModal, setShowShortcuts, navigate, handleTriggerCamera]);
+  ], [rosObj, setPanelOpen, isDark, setIsDark, setShowEnvModal, setShowShortcuts, navigate, handleTriggerCamera]);
 
   return (
     <>
@@ -2983,10 +2991,10 @@ export default function DashboardView() {
       {/* ── Main shell: canvas | inspector ──────────────────────────── */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minHeight: 0, overflow: 'hidden' }}>
         {/* Content row */}
-        <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
+        <div className="main-row" style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
 
           {/* ── Canvas full-bleed ──────────────────────────────────── */}
-          <div style={{ flex: 1, position: 'relative', minWidth: 0, background: isDark ? 'var(--c-canvas)' : 'var(--c-canvas)' }} ref={mapWrapRef}>
+          <div className="stage" onPointerDown={(e) => { if (e.target.tagName === 'CANVAS') setSlideOpen(false); }} style={{ flex: 1, position: 'relative', minWidth: 0, background: isDark ? 'var(--c-canvas)' : 'var(--c-canvas)' }} ref={mapWrapRef}>
             <WorldMap
               ref={worldMapRef}
               mapData={mapData}
@@ -3002,10 +3010,11 @@ export default function DashboardView() {
               collisionActive={collisionActive}
               onFollowChange={setIsFollowingRobot}
               onFpsSample={setActualFps}
+              centerShift={slides && panelOpen ? viewShift(winSize.w, 60, 300) : 0}
             />
 
             {/* HUD top-left: World name + Reset Pose */}
-            <div style={{
+            <div className="hud-world" style={{
               position: 'absolute', top: 12, left: 12,
               background: isDark ? 'rgba(17,22,29,0.85)' : 'rgba(255,255,255,0.90)',
               backdropFilter: 'blur(8px)', borderRadius: 'var(--r-lg)',
@@ -3039,7 +3048,7 @@ export default function DashboardView() {
             </div>
 
             {/* HUD top-right: Interactive View Tools */}
-            <div style={{ position: 'absolute', top: 12, right: 12, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, zIndex: 5 }}>
+            <div className="hud-tools" style={{ position: 'absolute', top: 12, right: 12, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, zIndex: 5 }}>
               <div style={{
                 background: isDark ? 'rgba(17,22,29,0.88)' : 'rgba(255,255,255,0.92)',
                 backdropFilter: 'blur(8px)', borderRadius: 'var(--r-lg)',
@@ -3137,7 +3146,7 @@ export default function DashboardView() {
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" />
                   </svg>
-                  <span>Center</span>
+                  <span className="hud-label">Center</span>
                 </button>
 
                 <div style={{ width: 1, height: 16, background: 'var(--c-border)', margin: '0 2px' }} />
@@ -3168,7 +3177,7 @@ export default function DashboardView() {
                     <circle cx="12" cy="12" r="10" /><line x1="22" y1="12" x2="18" y2="12" /><line x1="6" y1="12" x2="2" y2="12" />
                     <line x1="12" y1="6" x2="12" y2="2" /><line x1="12" y1="22" x2="12" y2="18" />
                   </svg>
-                  <span>Follow</span>
+                  <span className="hud-label">Follow</span>
                 </button>
 
                 <div style={{ width: 1, height: 16, background: 'var(--c-border)', margin: '0 2px' }} />
@@ -3196,7 +3205,7 @@ export default function DashboardView() {
               </div>
 
               {/* Mouse Controls Hint */}
-              <div style={{
+              <div className="hud-hint" style={{
                 fontSize: 11,
                 color: isDark ? '#cbd5e1' : '#334155',
                 background: isDark ? 'rgba(17,22,29,0.88)' : 'rgba(255,255,255,0.92)',
@@ -3220,23 +3229,23 @@ export default function DashboardView() {
           </div>
 
           {/* ── Right Inspector ────────────────────────────────────── */}
-          <div style={{
-            width: inspOpen ? (inspectorCollapsed ? 'min(80vw,340px)' : '340px') : '40px',
+          <div className={`insp ${panelOpen ? 'open' : ''}`} style={{
+            width: panelOpen ? 340 : 40,
             flexShrink: 0, overflow: 'hidden', position: 'relative',
             transition: 'width 250ms cubic-bezier(0.16, 1, 0.3, 1)',
             borderLeft: '1px solid var(--c-border)',
             background: 'var(--c-panel)', zIndex: 10,
             contain: 'paint',
           }}>
-            <div style={{
+            <div className="insp-inner" style={{
               position: 'absolute', top: 0, bottom: 0, right: 0, width: 340,
               display: 'flex', flexDirection: 'row', height: '100%', overflow: 'hidden',
             }}>
 
               {/* Tab content */}
-              <div style={{
+              <div className="insp-body" style={{
                 width: 300, flexShrink: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column',
-                opacity: inspOpen ? 1 : 0, pointerEvents: inspOpen ? 'auto' : 'none',
+                opacity: panelOpen ? 1 : 0, pointerEvents: panelOpen ? 'auto' : 'none',
                 transition: 'opacity 180ms ease-out',
               }}>
                 {/* Tab header — slim overline (11px); rail already shows context */}
@@ -3294,7 +3303,7 @@ export default function DashboardView() {
               </div>
 
               {/* Icon tab rail (always visible on the right edge) */}
-              <div style={{
+              <div className="insp-rail" style={{
                 width: 40, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center',
                 borderLeft: '1px solid var(--c-border)', padding: '8px 0', gap: 4,
                 background: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)',
@@ -3304,14 +3313,14 @@ export default function DashboardView() {
                     key={tab}
                     onClick={() => {
                       setTab(tab);
-                      if (!inspOpen) setInspOpen(true);
+                      setPanelOpen(!(slides && panelOpen && activeTab === tab));
                     }}
                     title={tab.charAt(0).toUpperCase() + tab.slice(1)}
                     style={{
                       width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center',
                       borderRadius: 'var(--r-md)', border: 'none', cursor: 'pointer',
-                      color: (activeTab === tab && inspOpen) ? 'var(--c-accent)' : 'var(--c-text-2)',
-                      background: (activeTab === tab && inspOpen) ? 'var(--c-accent-bg)' : 'transparent',
+                      color: (activeTab === tab && panelOpen) ? 'var(--c-accent)' : 'var(--c-text-2)',
+                      background: (activeTab === tab && panelOpen) ? 'var(--c-accent-bg)' : 'transparent',
                       transition: 'all var(--dur-fast) var(--ease-out)',
                     }}
                   >
@@ -3322,7 +3331,7 @@ export default function DashboardView() {
                 <div style={{ flex: 1 }} />
                 <button
                   onClick={toggleInsp}
-                  title={inspOpen ? 'Collapse inspector' : 'Open inspector'}
+                  title={panelOpen ? 'Collapse inspector' : 'Open inspector'}
                   style={{
                     width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center',
                     borderRadius: 'var(--r-md)', border: 'none', cursor: 'pointer',
@@ -3331,7 +3340,7 @@ export default function DashboardView() {
                   }}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points={inspOpen ? '9 18 15 12 9 6' : '15 18 9 12 15 6'} />
+                    <polyline points={panelOpen ? '9 18 15 12 9 6' : '15 18 9 12 15 6'} />
                   </svg>
                 </button>
               </div>
@@ -3340,7 +3349,7 @@ export default function DashboardView() {
         </div>
 
         {/* ── Bottom Status Bar ──────────────────────────────────────── */}
-        <div style={{
+        <div className="status-bar" style={{
           height: 'var(--status-bar-h, 28px)', flexShrink: 0,
           display: 'flex', alignItems: 'center',
           borderTop: '1px solid var(--c-border)',
@@ -3440,7 +3449,7 @@ export default function DashboardView() {
           <span style={{ padding: '0 10px' }}>RTF {statusRtf}</span>
 
           <div style={{ flex: 1 }} />
-          <span style={{ marginRight: 8, fontFamily: 'var(--font-ui)' }}>Developed at</span>
+          <span className="dev-at" style={{ marginRight: 8, fontFamily: 'var(--font-ui)' }}>Developed at</span>
           <img src={isDark ? irishDark : irishLight} alt="IRiSH, Intelligent Robot and Industrial System Hub" title="IRiSH: Intelligent Robot and Industrial System Hub" style={{ height: 22 }} />
         </div>
       </div>

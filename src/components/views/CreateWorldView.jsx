@@ -718,7 +718,7 @@ export default function CreateWorldView() {
         </button>
       </div>
       
-      <div className="canvas-wrap" ref={wrapRef}>
+      <div className="canvas-wrap stage" ref={wrapRef}>
         <canvas
           ref={canvasRef}
           width={canvasSize.w}
@@ -732,7 +732,7 @@ export default function CreateWorldView() {
           style={{ cursor }}
         />
         {/* Floating Save Controls — top-left */}
-        <div style={{ position: 'absolute', top: '16px', left: '16px', background: 'var(--c-panel)', padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--c-border-2)', display: 'flex', alignItems: 'center', gap: '8px', backdropFilter: 'blur(10px)', boxShadow: '0 8px 32px rgba(0,0,0,0.15)', pointerEvents: 'auto' }}>
+        <div className="cw-save" style={{ position: 'absolute', top: '16px', left: '16px', background: 'var(--c-panel)', padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--c-border-2)', display: 'flex', alignItems: 'center', gap: '8px', backdropFilter: 'blur(10px)', boxShadow: '0 8px 32px rgba(0,0,0,0.15)', pointerEvents: 'auto' }}>
           <span style={{ fontSize: '13px', fontWeight: 'bold', color: 'var(--c-text-1)' }}>World:</span>
           <input
             value={mapName}
@@ -761,11 +761,11 @@ export default function CreateWorldView() {
         </div>
 
         {/* HUD Elements */}
-        <div style={{ position: 'absolute', bottom: '16px', right: '16px', color: '#fff', background: 'rgba(0,0,0,0.7)', padding: '8px 12px', borderRadius: '8px', fontSize: '13px', fontWeight: 'bold', pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.3)', backdropFilter: 'blur(4px)' }}>
+        <div className="cw-hud" style={{ position: 'absolute', bottom: '16px', right: '16px', color: '#fff', background: 'rgba(0,0,0,0.7)', padding: '8px 12px', borderRadius: '8px', fontSize: '13px', fontWeight: 'bold', pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.3)', backdropFilter: 'blur(4px)' }}>
           <button onClick={() => { setZoom(1); setPan({x:0, y:0}); }} style={{ background: 'rgba(255,255,255,0.15)', border: '1px solid rgba(255,255,255,0.4)', color: 'white', borderRadius: '4px', padding: '4px 8px', fontSize: '12px', cursor: 'pointer', fontWeight: 'bold' }}>
             Reset View
           </button>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', opacity: 0.85, pointerEvents: 'none' }}>
+          <div className="cw-hint" style={{ display: 'flex', alignItems: 'center', gap: '8px', opacity: 0.85, pointerEvents: 'none' }}>
              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                <rect x="5" y="2" width="14" height="20" rx="7"/>
                <line x1="12" y1="6" x2="12" y2="10"/>

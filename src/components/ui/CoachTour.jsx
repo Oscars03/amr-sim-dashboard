@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { SLIDE_BELOW } from '../../utils/slidePanel';
 
 export default function CoachTour({ isDark }) {
   const [step, setStep] = useState(0);
@@ -60,7 +61,9 @@ export default function CoachTour({ isDark }) {
     },
   ];
 
-  const cur = STEPS[step];
+  // In a small window the panel is closed and the buttons sit elsewhere, so the
+  // spotlights would point at nothing: text only.
+  const cur = window.innerWidth < SLIDE_BELOW ? { ...STEPS[step], pos: STEPS[0].pos, highlight: null } : STEPS[step];
 
   return (
     <div

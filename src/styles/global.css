@@ -194,6 +194,14 @@ body, html, #root {
   min-width: 0;
 }
 
+/* A drag that just misses the window edge must not select the labels. What people
+   copy stays selectable: notices, dialogs and the Topic Monitor. */
+.app-header,
+.stage,
+.insp-rail,
+.status-bar { user-select: none; }
+.header-notice { user-select: text; }
+
 /* ── Scrollbars ────────────────────────────────────────────────────────────── */
 .scrollable {
   overflow-y: auto;

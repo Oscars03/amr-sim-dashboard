@@ -63,6 +63,8 @@ You can also:
 
 Back, at the top left, takes you from those two pages to the simulator.
 
+You can make the window as small as 360 x 360. When it is narrower than 1000, the map fills it: click a tab icon to slide that panel in, and click the map to close it. The drive keys work either way.
+
 Press Stop in the Setup tab when you are done. If the robot does not move for an hour, the sim stops itself.
 
 ## ROS 2 topics
@@ -180,7 +182,7 @@ Run the install line with `--check` first. It lists what is missing.
 | Test | Result |
 | --- | --- |
 | Sim unit tests (pytest) | 164/164 |
-| App unit tests (vitest) and lint | 122/122 |
+| App unit tests (vitest) and lint | 124/124 |
 | Drive every robot in every world | 6/6 |
 | `install.sh` on clean Ubuntu 22.04, 24.04, 26.04 × amd64, arm64 ([CI](.github/workflows/install-smoke.yml)) | 6/6 |
 | Release `.deb` on clean ROS 2 Humble, Jazzy, Lyrical × amd64, arm64 ([CI](.github/workflows/release-smoke.yml)) | 6/6 |

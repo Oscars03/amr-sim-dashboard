@@ -63,6 +63,8 @@ bash <(wget -qO- https://raw.githubusercontent.com/Oscars03/amr-sim-dashboard/ma
 
 ปุ่ม Back ที่มุมซ้ายบนจะพาจากสองหน้านี้กลับไปที่ simulator
 
+ย่อหน้าต่างได้เล็กสุด 360 x 360 ถ้ากว้างไม่ถึง 1000 แผนที่จะเต็มหน้าต่าง กดไอคอนแท็บเพื่อเลื่อนแผงออกมา และคลิกที่แผนที่เพื่อปิด ปุ่มขับใช้ได้ทั้งตอนเปิดและปิดแผง
+
 ใช้เสร็จแล้วกด Stop ในแท็บ Setup ถ้าหุ่นไม่ขยับนาน 1 ชั่วโมง sim จะหยุดเอง
 
 ## ROS 2 topic
@@ -180,7 +182,7 @@ ros2 launch tango_controller navigation.launch.py map:=$HOME/room.yaml
 | ทดสอบ | ผล |
 | --- | --- |
 | unit test ของ sim (pytest) | 164/164 |
-| unit test ของแอป (vitest) และ lint | 122/122 |
+| unit test ของแอป (vitest) และ lint | 124/124 |
 | ขับหุ่นทุกตัวในทุก world | 6/6 |
 | `install.sh` บน Ubuntu เปล่า 22.04, 24.04, 26.04 × amd64, arm64 ([CI](.github/workflows/install-smoke.yml)) | 6/6 |
 | ไฟล์ `.deb` ของ release บน ROS 2 Humble, Jazzy, Lyrical ที่เพิ่งลงใหม่ × amd64, arm64 ([CI](.github/workflows/release-smoke.yml)) | 6/6 |
