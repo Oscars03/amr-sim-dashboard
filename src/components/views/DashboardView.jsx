@@ -26,6 +26,7 @@ const STATUS_URL = `http://${HOST}:3001/status`;
 const SWITCH_URL = `http://${HOST}:3001/switch`;
 const STOP_URL = `http://${HOST}:3001/stop`;
 const STATUS_INTERVAL = 1500;
+const NO_ODOM_MS = 20000;
 // Stop the sim if the robot hasn't moved for this long, then wait for the
 // user to Launch again. Guards against a dashboard left running overnight
 // pinning a CPU core on the 20 Hz /odom render loop.
@@ -1550,7 +1551,7 @@ const SimSelector = forwardRef(function SimSelector(
   const [selRobot, setSelRobot] = useState("");
   const [selWorld, setSelWorld] = useState("");
   const [simStatus, setSimStatus] = useState(null);
-  const { spawnPose, setSpawnPose } = useAppStore();
+  const { spawnPose, setSpawnPose, rosStatus, showNotice, hideNotice } = useAppStore();
 
   const fetchRobots = async () => {
     try {
@@ -1702,6 +1703,31 @@ const SimSelector = forwardRef(function SimSelector(
   if (displayStatus === "running" && isWaitingOdom) {
     displayStatus = "waiting";
   }
+
+  const failed = displayStatus === "error";
+  const waiting = displayStatus === "waiting";
+  const bridgeUp = rosStatus === "Connected to ROS2";
+  const [odomLate, setOdomLate] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setTimeout(() => setOdomLate(true), NO_ODOM_MS);
+    return () => {
+      clearTimeout(t);
+      setOdomLate(false);
+    };
+  }, [waiting]);
+
+  // In the top bar, because the app opens on the Drive tab, not on this one.
+  useEffect(() => {
+    if (failed) showNotice("danger", "The simulation stopped with an error. See the Setup tab.", 0);
+    else if (odomLate) showNotice("warn", bridgeUp
+      ? "No robot data (/odom) after 20 s. Press Stop, then Launch."
+      : "Cannot reach rosbridge (port 9090) after 20 s. Press Stop, then Launch.", 0);
+    else return;
+    return () => hideNotice(true);
+  }, [failed, odomLate, bridgeUp, showNotice, hideNotice]);
+
+  const errorText = switchError || (failed && simStatus.error);
 
   // 🌟 รวมเงื่อนไขของ Animation ให้อยู่ในช่วงที่ระบบยุ่ง (Requesting, Launching, Waiting, Stopping)
   const isBusy =
@@ -2159,17 +2185,24 @@ const SimSelector = forwardRef(function SimSelector(
           errors -- used to be collected and then never rendered, so the card
           just sat there looking idle. A successful launch shows nothing here;
           the status pill in the header already says LAUNCHING / RUNNING. */}
-      {switchError && (
+      {errorText && (
         <div
+          className="scrollable"
           style={{
-            padding: "0 0 14px",
+            margin: "0 0 14px",
+            maxHeight: "220px",
+            overflowY: "auto",
+            // Opens at the end of a long error, where the cause is.
+            display: "flex",
+            flexDirection: "column-reverse",
             fontSize: "12px",
             lineHeight: 1.4,
             color: "#ef5350",
+            whiteSpace: "pre-wrap",
             wordBreak: "break-word",
           }}
         >
-          {switchError}
+          <div>{errorText}</div>
         </div>
       )}
 

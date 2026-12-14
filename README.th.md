@@ -172,9 +172,11 @@ ros2 launch tango_controller navigation.launch.py map:=$HOME/room.yaml
 | --- | --- |
 | AppImage เปิดไม่ขึ้น หรือขึ้น `error loading libfuse.so.2` | รัน[คำสั่งติดตั้ง](#ติดตั้ง)อีกครั้ง หรือ `sudo apt install libfuse2t64` (22.04 ใช้ `libfuse2`) |
 | Environment Check มีข้อสีแดง | รัน[คำสั่งติดตั้ง](#ติดตั้ง)อีกครั้ง แล้วปิดแอปและเปิดใหม่ |
-| แอปขึ้นว่า port 3001 ถูกใช้อยู่ หรือสถานะค้างที่ `WAITING` | มีโปรแกรมอื่นใช้ port 3001 หรือ 9090 อยู่ ให้ปิดแอปก่อน หาโปรแกรมนั้นด้วย `ss -ltnp \| grep -E ':(3001\|9090) '` ปิดมัน แล้วเปิดแอปใหม่ |
+| แอปขึ้นว่า port 3001 หรือ 9090 ถูกใช้อยู่ | ปิดแอปก่อน หาโปรแกรมที่ใช้ port นั้นด้วย `ss -ltnp \| grep -E ':(3001\|9090) '` ปิดมัน แล้วเปิดแอปใหม่ |
+| แอปขึ้นว่า simulation หยุดเพราะ error | แท็บ Setup จะแสดงข้อความท้าย ๆ จาก ROS 2 ให้กด Launch ลองใหม่ ถ้ายังหยุดอีก ให้เปิด [issue](https://github.com/Oscars03/amr-sim-dashboard/issues) พร้อมข้อความนั้น |
 | หน้าจอดำหรือกระตุกใน VM | เปิด 3D acceleration หรือเปิดแอปด้วย `LIBGL_ALWAYS_SOFTWARE=1 ~/Applications/irish-amr-sim.AppImage --disable-gpu` |
-| ในห้องเรียน หุ่นของเราขยับตอนเพื่อนขับ | VM ที่ต่อเน็ตแบบ Bridged จะเห็น ROS 2 ของเครื่องอื่น ให้ใช้ NAT หรือให้แต่ละคนใช้เลขไม่ซ้ำกันระหว่าง 0 ถึง 101: `ROS_DOMAIN_ID=17 ~/Applications/irish-amr-sim.AppImage` ([ROS 2 docs](https://github.com/ros2/ros2_documentation/blob/jazzy/source/Concepts/Intermediate/About-Domain-ID.rst)) |
+| ในห้องเรียนที่ใช้ Ubuntu 22.04 หุ่นของเราขยับตอนเพื่อนขับ | เครื่องที่อยู่ในเครือข่ายเดียวกันจะเห็น ROS 2 ของกันและกัน รวมถึง VM ที่ต่อเน็ตแบบ Bridged ให้แต่ละคนใช้เลขไม่ซ้ำกันระหว่าง 0 ถึง 101: `ROS_DOMAIN_ID=17 ~/Applications/irish-amr-sim.AppImage` ([ROS 2 docs](https://github.com/ros2/ros2_documentation/blob/jazzy/source/Concepts/Intermediate/About-Domain-ID.rst)) |
+| บน Ubuntu 24.04 หรือ 26.04 คอมพิวเตอร์เครื่องอื่นไม่เห็นหุ่น | แอปให้ ROS 2 คุยกันแค่ในเครื่องของเรา ถ้าอยากให้เครื่องอื่นเห็น ให้เปิดแอปด้วย `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET ~/Applications/irish-amr-sim.AppImage` |
 | อัปเดตไม่ผ่าน | AppImage ต้องอยู่ในโฟลเดอร์ที่เราเขียนได้ เช่น `~/Applications` |
 | พิมพ์ `ros2` ใน terminal แล้วขึ้น `command not found` | เปิด terminal ใหม่ หรือรัน `source /opt/ros/jazzy/setup.bash` ใน terminal เดิม (22.04 ใช้ `humble`, 26.04 ใช้ `lyrical`) |
 

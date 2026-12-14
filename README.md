@@ -172,9 +172,11 @@ Run the install line with `--check` first. It lists what is missing.
 | --- | --- |
 | The AppImage does not open, or shows `error loading libfuse.so.2` | Run the [install line](#install) again, or `sudo apt install libfuse2t64` (`libfuse2` on 22.04). |
 | Environment Check shows red items | Run the [install line](#install) again, then close the app and open it again. |
-| The app says port 3001 is used, or the status stays on `WAITING` | Another program holds port 3001 or 9090. Close the app, find that program with `ss -ltnp \| grep -E ':(3001\|9090) '`, close it and open the app again. |
+| The app says port 3001 or 9090 is used | Close the app, find the program that holds the port with `ss -ltnp \| grep -E ':(3001\|9090) '`, close it and open the app again. |
+| The app says the simulation stopped with an error | The Setup tab shows the last lines from ROS 2. Press Launch to try again. If it stops again, open an [issue](https://github.com/Oscars03/amr-sim-dashboard/issues) with those lines. |
 | Black or laggy window in a VM | Turn on 3D acceleration, or start the app with `LIBGL_ALWAYS_SOFTWARE=1 ~/Applications/irish-amr-sim.AppImage --disable-gpu`. |
-| In class, your robot moves when someone else drives | VMs on a bridged network share ROS 2 traffic. Use NAT, or give each student a different number from 0 to 101: `ROS_DOMAIN_ID=17 ~/Applications/irish-amr-sim.AppImage` ([ROS 2 docs](https://github.com/ros2/ros2_documentation/blob/jazzy/source/Concepts/Intermediate/About-Domain-ID.rst)). |
+| In class on Ubuntu 22.04, your robot moves when someone else drives | Computers on the same network share ROS 2 traffic, and so do VMs on a bridged network. Give each student a different number from 0 to 101: `ROS_DOMAIN_ID=17 ~/Applications/irish-amr-sim.AppImage` ([ROS 2 docs](https://github.com/ros2/ros2_documentation/blob/jazzy/source/Concepts/Intermediate/About-Domain-ID.rst)). |
+| On Ubuntu 24.04 or 26.04, another computer does not see the robot | The app keeps ROS 2 traffic on your computer. To share it, start the app with `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET ~/Applications/irish-amr-sim.AppImage`. |
 | An update fails | The AppImage must be in a folder you can write to, such as `~/Applications`. |
 | `ros2: command not found` in a terminal | Open a new terminal, or run `source /opt/ros/jazzy/setup.bash` in this one (`humble` on 22.04, `lyrical` on 26.04). |
 

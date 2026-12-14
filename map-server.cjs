@@ -4,6 +4,7 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const net = require('net');
 const { execSync, spawn } = require('child_process');
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -299,6 +300,14 @@ function killRosProcess() {
 // ─────────────────────────────────────────────────────────────────────────────
 // Launch ROS
 // ─────────────────────────────────────────────────────────────────────────────
+const ROSBRIDGE_PORT = 9090;
+
+const portInUse = (port) => new Promise((resolve) => {
+  const probe = net.createServer();
+  probe.once('error', (err) => resolve(err.code === 'EADDRINUSE'));
+  probe.listen(port, () => probe.close(() => resolve(false)));
+});
+
 function launchRos(shareDir, urdfPath, worldPath, spawnPose = { x: 0, y: 0, yaw: 0 }) {
   const spawnX = Number(spawnPose?.x) || 0;
   const spawnY = Number(spawnPose?.y) || 0;
@@ -360,22 +369,40 @@ function launchRos(shareDir, urdfPath, worldPath, spawnPose = { x: 0, y: 0, yaw:
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
-      PATH: `${process.env.PATH}:${ROS_BIN_PATH}`,
+      // rosbridge runs whichever python3 comes first. With conda or a venv
+      // active that one has no ROS packages, so put the system's first.
+      PATH: `/usr/bin:${process.env.PATH}:${ROS_BIN_PATH}`,
       AMENT_PREFIX_PATH: `${installPrefix}:${process.env.AMENT_PREFIX_PATH || ''}`,
       PYTHONPATH: pySitePackages ? `${pySitePackages}:${process.env.PYTHONPATH || ''}` : process.env.PYTHONPATH,
       AMR_MAP_FILE: worldPath,
       AMR_URDF_FILE: urdfPath,
+      // The apt packages the nodes need must win over `pip install --user` ones.
+      PYTHONNOUSERSITE: '1',
+      // Keep ROS 2 traffic on this computer, unless the user asked for more.
+      ROS_AUTOMATIC_DISCOVERY_RANGE: process.env.ROS_AUTOMATIC_DISCOVERY_RANGE || 'LOCALHOST',
     },
   });
 
+  // The last lines before the launch went down, for the UI. `ros2 launch` sends
+  // the nodes' stderr to its own stdout, so keep both. What follows "was
+  // required" is only the other nodes being stopped.
+  const tail = [];
+  let goingDown = false;
+  const keep = (line) => {
+    if (goingDown) return;
+    goingDown = line.includes('was required: shutting down');
+    tail.push(line);
+    if (tail.length > 20) tail.shift();
+  };
+
   rosProcess.stdout.on('data', (d) => {
     const lines = d.toString().split('\n').filter(l => l.trim());
-    lines.forEach(l => console.log(`[ROS stdout] ${l}`));
+    lines.forEach(l => { keep(l); console.log(`[ROS stdout] ${l}`); });
   });
 
   rosProcess.stderr.on('data', (d) => {
     const lines = d.toString().split('\n').filter(l => l.trim());
-    lines.forEach(l => console.error(`[ROS stderr] ${l}`));
+    lines.forEach(l => { keep(l); console.error(`[ROS stderr] ${l}`); });
   });
 
   rosProcess.on('exit', (code, signal) => {
@@ -396,8 +423,11 @@ function launchRos(shareDir, urdfPath, worldPath, spawnPose = { x: 0, y: 0, yaw:
       console.error(`   → Run: ros2 launch amr_2dsim sim_bringup.launch.py --show-args`);
     }
 
-    if (currentState.status !== 'stopping') {
-      currentState.status = code === 0 ? 'idle' : 'error';
+    // Nobody asked a running sim to exit, so it is an error whatever the code:
+    // `ros2 launch` also answers 0 when a dead node took it down.
+    if (currentState.status === 'running') {
+      currentState.status = 'error';
+      currentState.error = tail.join('\n') || `ros2 launch stopped (code ${code}, signal ${signal})`;
     } else {
       currentState.status = 'idle';
     }
@@ -1009,6 +1039,10 @@ app.post('/switch', async (req, res) => {
   try {
     await killRosProcess();
     await new Promise(r => setTimeout(r, 1500));
+    // rosbridge does not exit when its port is taken, it retries for ever.
+    if (await portInUse(ROSBRIDGE_PORT)) {
+      throw new Error(`Port ${ROSBRIDGE_PORT} is used by another program. Close that program, then press Launch. To find it: sudo ss -ltnp | grep :${ROSBRIDGE_PORT}`);
+    }
     launchRos(shareDir, urdfPath, worldPath, parsedSpawn);
   } catch (err) {
     console.error('Switch failed:', err.message);

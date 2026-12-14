@@ -6,6 +6,7 @@ from launch.actions import (
     SetEnvironmentVariable,
     DeclareLaunchArgument,
     OpaqueFunction,
+    Shutdown,
 )
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -94,6 +95,9 @@ def generate_launch_description():
                 'urdf_file': urdf_path,
                 'initial_pose': [init_x, init_y, init_yaw],
             }],
+            # Without the sim or rosbridge the dashboard gets no /odom, so end
+            # the whole launch: the app then shows the error instead of waiting.
+            on_exit    = Shutdown(),
         )
 
         rosbridge = Node(
@@ -101,6 +105,7 @@ def generate_launch_description():
             executable = 'rosbridge_websocket',
             name       = 'rosbridge_websocket',
             output     = 'screen',
+            on_exit    = Shutdown(),
         )
 
         # rosapi backs ros.getTopics()/getServices() in the dashboard. Running
