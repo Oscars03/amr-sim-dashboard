@@ -1,0 +1,143 @@
+/* Small windows, down to 360 x 360 (electron/main.js). From 1000 px wide (SLIDE_BELOW
+   in utils/slidePanel.js) the page looks as it always did. !important because the
+   views use inline styles. */
+
+/* ── On the map: follows the map's own width ──────────────────────────────── */
+.stage {
+  container: stage / inline-size;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@container stage (max-width: 580px) {
+  .hud-label,
+  .hud-hint,
+  .cw-hint,
+  .cw-hint + div { display: none !important; }
+}
+
+@container stage (max-width: 460px) {
+  .hud-world {
+    flex-direction: row !important;
+    align-items: center;
+    top: 8px !important;
+    left: 8px !important;
+    padding: 5px 6px 5px 12px !important;
+  }
+  .hud-tools { top: 56px !important; right: auto !important; left: 8px !important; }
+  .cr-card { top: 10px !important; left: 10px !important; transform: scale(0.75); transform-origin: top left; }
+}
+
+/* ── The map fills the window ─────────────────────────────────────────────── */
+/* The tab icons float on it like the zoom bar, and the panel slides in beside
+   them as a card. Bar and card widths: see viewShift() in utils/slidePanel.js. */
+@media (max-width: 999px) {
+  .insp {
+    position: absolute !important;
+    inset: 0;
+    width: auto !important;
+    border: none !important;
+    background: transparent !important;
+    pointer-events: none;
+  }
+  .insp-inner { width: 100% !important; }
+
+  .insp-body,
+  .cr-panel {
+    position: absolute !important;
+    top: 8px;
+    right: 60px;
+    bottom: 8px;
+    width: min(300px, calc(100% - 68px)) !important;
+    min-width: 0 !important;
+    height: auto !important;
+    border: 1px solid var(--c-border-2) !important;
+    border-radius: var(--r-lg);
+    background: var(--c-panel);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45) !important;
+  }
+  .insp-body {
+    transform: translateX(calc(100% + 64px));
+    visibility: hidden;
+    transition: transform 250ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease-out, visibility 250ms !important;
+  }
+  .insp.open .insp-body { transform: none; visibility: visible; }
+
+  .insp-rail,
+  .cr-strip,
+  .view-wrap > .toolbar {
+    position: absolute !important;
+    top: 50%;
+    right: 8px;
+    height: auto !important;
+    max-height: calc(100% - 16px);
+    overflow: hidden auto;
+    scrollbar-width: none;
+    transform: translateY(-50%);
+    border: 1px solid var(--c-border-2) !important;
+    border-radius: var(--r-lg);
+    background: color-mix(in srgb, var(--c-panel) 88%, transparent) !important;
+    backdrop-filter: blur(8px);
+    box-shadow: var(--shadow-sm);
+  }
+  .insp-rail { width: 44px !important; padding: 6px 0 !important; pointer-events: auto; }
+
+  /* What the open card would half cover */
+  .main-row:has(.insp.open) .hud-tools,
+  .cr:has(.cr-panel) .cr-card,
+  .cr:has(.cr-panel) .cr-reset { visibility: hidden; }
+
+  .cr,
+  .view-wrap { position: relative; }
+  .cr-strip { width: 52px !important; min-width: 0 !important; padding: 6px 0 !important; }
+  .cr-strip > button { flex-shrink: 0; }
+  .cr-strip > button:last-child { margin: 4px 0 0 !important; }
+  .cr-panel { right: 68px; width: min(290px, calc(100% - 76px)) !important; }
+  .cr-reset { right: 72px !important; bottom: 12px !important; }
+
+  .view-wrap > .toolbar { z-index: 5; width: 60px; padding: 8px 0; gap: 8px; }
+  .cw-save { flex-wrap: wrap; max-width: calc(100% - 92px); }
+  .cw-hud { right: 80px !important; }
+}
+
+@media (max-width: 530px) {
+  .main-row:has(.insp.open) .hud-world { visibility: hidden; }
+}
+
+/* ── Top and status bars ──────────────────────────────────────────────────── */
+@media (max-width: 700px) {
+  .app-header { flex-wrap: wrap; height: auto; min-height: 48px; padding: 0 8px; }
+  .header-title { display: none; }
+  .header-right { gap: 2px; }
+  .header-right .hdr-icon-btn { width: 34px; }
+  /* A notice gets a row of its own; without one the row has no height. */
+  .header-notice-slot { order: 3; flex: 1 0 100%; padding: 0; }
+  .header-notice { margin-bottom: 6px; }
+}
+
+@media (max-width: 520px) {
+  .dev-at { display: none; }
+  .status-bar { padding: 0 4px !important; }
+  .status-bar button,
+  .status-bar > span { padding: 0 6px !important; white-space: nowrap; }
+}
+
+/* ── Dialogs ──────────────────────────────────────────────────────────────── */
+/* They scroll in small windows; the default bar is white on the dark theme. */
+[role='dialog'],
+.ecm-body,
+.irm-body,
+.upm-card { scrollbar-width: thin; scrollbar-color: var(--c-text-3) transparent; }
+
+@media (max-width: 760px) {
+  .irm-preview-layout { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .irm-canvas-container { height: 45vh; min-height: 200px; }
+}
+
+@media (max-height: 560px) {
+  .ecm-modal { max-height: 100%; }
+  .ecm-body { min-height: 0; }
+  .upm-card { max-height: calc(100% - 16px); padding: 1rem; overflow-y: auto; }
+  .upm-scan-container,
+  .upm-scan-image { width: 130px; height: 130px; }
+}

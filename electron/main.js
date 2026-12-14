@@ -71,8 +71,8 @@ function createWindow() {
     title: 'IRiSH AMR Simulator',
     width: 1400,
     height: 900,
-    minWidth: 1000,
-    minHeight: 700,
+    minWidth: 360,
+    minHeight: 360,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs')
     },

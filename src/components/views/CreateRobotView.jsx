@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from 'react-router-dom';
 import useAppStore from '../../store/useAppStore';
+import { SLIDE_BELOW, viewShift } from '../../utils/slidePanel';
 
 // Inline stroke icons -- keeps the icon strip consistent with the SVG icons the
 // rest of the app uses (Header, Dashboard) instead of emoji.
@@ -48,7 +49,7 @@ export default function CreateRobotView({ onCreated }) {
   const { isDark } = useAppStore();
   const onExit = () => navigate('/');
 
-  const [activeSection, setActiveSection] = useState('identity');
+  const [activeSection, setActiveSection] = useState(() => (window.innerWidth < SLIDE_BELOW ? null : 'identity'));
   const [form, setForm] = useState({
     name: '', kinematic_model: 'diff_drive', color: '#2196f3',
     geometry_type: 'rectangle',
@@ -88,6 +89,13 @@ export default function CreateRobotView({ onCreated }) {
     formRef.current = form;
     needsRedrawRef.current = true;
   }, [form]);
+
+  // In a small window the form covers the right side of the preview.
+  const formOpenRef = useRef(false);
+  useEffect(() => {
+    formOpenRef.current = Boolean(activeSection);
+    needsRedrawRef.current = true;
+  }, [activeSection]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -142,7 +150,8 @@ export default function CreateRobotView({ onCreated }) {
         canvas.width = cw; canvas.height = ch;
       }
       const W = canvas.width; const H = canvas.height;
-      const ox = W / 2 + v.panX;
+      const shift = formOpenRef.current && window.innerWidth < SLIDE_BELOW ? viewShift(W, 68, 290) : 0;
+      const ox = W / 2 + v.panX + shift;
       const oy = H / 2 + v.panY;
       const scale = PX_PER_M * v.zoom;
 
@@ -369,10 +378,10 @@ export default function CreateRobotView({ onCreated }) {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'row-reverse', width: '100%', height: '100%', flex: 1, minHeight: 0, overflow: 'hidden', background: 'var(--c-bg)' }}>
+    <div className="cr" style={{ display: 'flex', flexDirection: 'row-reverse', width: '100%', height: '100%', flex: 1, minHeight: 0, overflow: 'hidden', background: 'var(--c-bg)' }}>
 
       {/* ── Icon Strip (56px, rightmost) ─────────────────── */}
-      <div style={{ width: '56px', minWidth: '56px', background: 'var(--c-panel)', borderLeft: `1px solid ${border}`, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: '12px', gap: '4px', zIndex: 20 }}>
+      <div className="cr-strip" style={{ width: '56px', minWidth: '56px', background: 'var(--c-panel)', borderLeft: `1px solid ${border}`, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: '12px', gap: '4px', zIndex: 20 }}>
         {SECTIONS.map(s => {
           const isActive = activeSection === s.key;
           return (
@@ -397,6 +406,8 @@ export default function CreateRobotView({ onCreated }) {
           type="submit"
           disabled={loading}
           title="Deploy Robot"
+          // With no section open there is no form to submit: show it instead.
+          onClick={(e) => { if (!activeSection) { e.preventDefault(); setActiveSection('identity'); } }}
           style={{ width: '40px', height: '40px', borderRadius: '8px', border: 'none', background: 'var(--c-accent)', color: 'var(--c-bg)', cursor: loading ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}
         >
           {ICONS.rocket}
@@ -405,7 +416,7 @@ export default function CreateRobotView({ onCreated }) {
 
       {/* ── Slide-out Content Panel ───────────────────────── */}
       {activeSection && (
-        <div style={{ width: '280px', minWidth: '280px', background: 'var(--c-panel)', borderLeft: `1px solid ${border}`, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', zIndex: 10, boxShadow: '-2px 0 12px rgba(0,0,0,0.1)' }}>
+        <div className="cr-panel" style={{ width: '280px', minWidth: '280px', background: 'var(--c-panel)', borderLeft: `1px solid ${border}`, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', zIndex: 10, boxShadow: '-2px 0 12px rgba(0,0,0,0.1)' }}>
           {/* Panel header */}
           <div style={{ padding: '14px 16px', borderBottom: `1px solid ${border}`, flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ display: 'flex', color: 'var(--c-accent)' }}>{SECTIONS.find(s => s.key === activeSection)?.icon}</span>
@@ -554,10 +565,10 @@ export default function CreateRobotView({ onCreated }) {
       )}
 
       {/* ── Canvas Preview ───────────────────────────────── */}
-      <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+      <div className="stage" style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
         <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
 
-        <div style={{ position: 'absolute', top: '24px', left: '24px', background: 'var(--c-panel)', opacity: 0.92, padding: '16px', borderRadius: '12px', border: `1px solid ${border}`, color: text, pointerEvents: 'none', backdropFilter: 'blur(10px)', minWidth: '200px', boxShadow: '0 8px 32px rgba(0,0,0,0.1)' }}>
+        <div className="cr-card" style={{ position: 'absolute', top: '24px', left: '24px', background: 'var(--c-panel)', opacity: 0.92, padding: '16px', borderRadius: '12px', border: `1px solid ${border}`, color: text, pointerEvents: 'none', backdropFilter: 'blur(10px)', minWidth: '200px', boxShadow: '0 8px 32px rgba(0,0,0,0.1)' }}>
           <h3 style={{ margin: '0 0 8px', fontSize: '14px', fontWeight: 800 }}>Live Preview</h3>
           <p style={{ margin: '0 0 4px', fontSize: '12px', fontWeight: 600, color: 'var(--c-accent)' }}>
             {form.kinematic_model.replace('_', ' ').toUpperCase()}
@@ -571,7 +582,7 @@ export default function CreateRobotView({ onCreated }) {
           <p style={{ margin: '10px 0 0', fontSize: '11px', opacity: 0.5, textAlign: 'center' }}>Scroll to zoom • Drag to pan</p>
         </div>
 
-        <div style={{ position: 'absolute', bottom: '24px', right: '24px' }}>
+        <div className="cr-reset" style={{ position: 'absolute', bottom: '24px', right: '24px' }}>
           <button onClick={() => { viewRef.current.zoom = 1; viewRef.current.panX = 0; viewRef.current.panY = 0; }}
             style={{ background: 'var(--c-panel)', border: `1px solid ${border}`, color: text, padding: '10px 20px', borderRadius: '10px', cursor: 'pointer', fontSize: '13px', fontWeight: 700, backdropFilter: 'blur(8px)', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
             onMouseOver={e => e.currentTarget.style.background = 'var(--c-panel-2)'}

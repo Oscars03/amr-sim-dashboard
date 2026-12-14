@@ -8,6 +8,7 @@ import DashboardView from './components/views/DashboardView';
 import CreateWorldView from './components/views/CreateWorldView';
 import CreateRobotView from './components/views/CreateRobotView';
 import './styles/global.css';
+import './styles/responsive.css';
 
 const HOST = window.location.hostname || "localhost";
 const ROSBRIDGE_URL = `ws://${HOST}:9090`;

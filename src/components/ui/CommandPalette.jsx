@@ -147,7 +147,7 @@ export default function CommandPalette({
           aria-label="Commands"
           className="scrollable"
           style={{
-            maxHeight: '320px',
+            maxHeight: 'min(320px, calc(85vh - 80px))',
             overflowY: 'auto',
             padding: '6px 8px',
             display: 'flex',
