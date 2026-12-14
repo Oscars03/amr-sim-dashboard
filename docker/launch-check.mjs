@@ -89,6 +89,8 @@ await check('the robot comes up, and a terminal with default settings sees /odom
 });
 await check('wrong numpy and bson in ~/.local: the robot still comes up', { HOME: badHome }, robotUp);
 await check('conda or venv python3 first in PATH: the robot still comes up', { PATH: `${badBin}:${process.env.PATH}` }, robotUp);
+await check('RMW_IMPLEMENTATION is not installed: the robot still comes up', { RMW_IMPLEMENTATION: 'rmw_missing_cpp' }, robotUp);
+await check('ROS_DOMAIN_ID is too high: the app gets the error', { ROS_DOMAIN_ID: '300' }, () => until(failedWith('ROS_DOMAIN_ID'), 20));
 await check('the sim dies: the app gets the error', {}, async () => {
   if (!(await robotUp())) return false;
   execSync("pkill -KILL -f '[l]ib/amr_2dsim/amr_sim_node'");

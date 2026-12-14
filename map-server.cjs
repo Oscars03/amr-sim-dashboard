@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const net = require('net');
+const { stripVTControlCharacters } = require('util');
 const { execSync, spawn } = require('child_process');
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -302,6 +303,10 @@ function killRosProcess() {
 // ─────────────────────────────────────────────────────────────────────────────
 const ROSBRIDGE_PORT = 9090;
 
+// A middleware named in ~/.bashrc but not installed stops every node.
+const rmwInstalled = (rmw) => [`/opt/ros/${rosDistro}`, ...(process.env.AMENT_PREFIX_PATH || '').split(':')]
+  .some((prefix) => fs.existsSync(path.join(prefix, 'lib', `lib${rmw}.so`)));
+
 const portInUse = (port) => new Promise((resolve) => {
   const probe = net.createServer();
   probe.once('error', (err) => resolve(err.code === 'EADDRINUSE'));
@@ -378,6 +383,7 @@ function launchRos(shareDir, urdfPath, worldPath, spawnPose = { x: 0, y: 0, yaw:
       AMR_URDF_FILE: urdfPath,
       // The apt packages the nodes need must win over `pip install --user` ones.
       PYTHONNOUSERSITE: '1',
+      RMW_IMPLEMENTATION: rmwInstalled(process.env.RMW_IMPLEMENTATION) ? process.env.RMW_IMPLEMENTATION : undefined,
       // Keep ROS 2 traffic on this computer, unless the user asked for more.
       ROS_AUTOMATIC_DISCOVERY_RANGE: process.env.ROS_AUTOMATIC_DISCOVERY_RANGE || 'LOCALHOST',
     },
@@ -391,7 +397,7 @@ function launchRos(shareDir, urdfPath, worldPath, spawnPose = { x: 0, y: 0, yaw:
   const keep = (line) => {
     if (goingDown) return;
     goingDown = line.includes('was required: shutting down');
-    tail.push(line);
+    tail.push(stripVTControlCharacters(line));
     if (tail.length > 20) tail.shift();
   };
 
@@ -1039,6 +1045,10 @@ app.post('/switch', async (req, res) => {
   try {
     await killRosProcess();
     await new Promise(r => setTimeout(r, 1500));
+    const domainId = process.env.ROS_DOMAIN_ID;
+    if (domainId && !(/^\d+$/.test(domainId) && Number(domainId) <= 232)) {
+      throw new Error(`ROS_DOMAIN_ID is ${domainId}. Set it to a number from 0 to 101, then open the app again.`);
+    }
     // rosbridge does not exit when its port is taken, it retries for ever.
     if (await portInUse(ROSBRIDGE_PORT)) {
       throw new Error(`Port ${ROSBRIDGE_PORT} is used by another program. Close that program, then press Launch. To find it: sudo ss -ltnp | grep :${ROSBRIDGE_PORT}`);
