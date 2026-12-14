@@ -1,0 +1,39 @@
+# Does the sim start, or say why not, on every Ubuntu and architecture we
+# support? release-smoke.yml asks that of a published release; this one asks it
+# of a pull request, before the change can reach anyone.
+name: Launch check
+
+on:
+  pull_request:
+    paths: ['map-server.cjs', 'simamr_ws/**', 'docker/launch-check.mjs', '.github/workflows/launch-check.yml']
+  workflow_dispatch:
+
+jobs:
+  launch:
+    name: ${{ matrix.ros_distro }} / ${{ matrix.arch }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ubuntu 22.04, 24.04 and 26.04
+        ros_distro: [humble, jazzy, lyrical]
+        arch: [amd64, arm64]
+    container:
+      image: ros:${{ matrix.ros_distro }}-ros-base
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends procps python3-numpy "ros-${ROS_DISTRO}-rosbridge-suite"
+      - run: npm ci --omit=dev --ignore-scripts
+      - run: |
+          source "/opt/ros/${ROS_DISTRO}/setup.bash"
+          cd simamr_ws && colcon build --merge-install --packages-select amr_2dsim
+      - run: node docker/launch-check.mjs
